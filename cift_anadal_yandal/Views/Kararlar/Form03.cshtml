@@ -1,0 +1,157 @@
+﻿@model cift_anadal_yandal.Models.ProgramKararlari
+
+@{
+    ViewData["Title"] = "FORM03 - Program Karar Formu";
+    var tamamlananDersler = ViewBag.TamamlananDersler as List<cift_anadal_yandal.Models.OgrenciDersSecimleri>
+                            ?? new List<cift_anadal_yandal.Models.OgrenciDersSecimleri>();
+}
+
+<style>
+    .resmi-form {
+        max-width: 900px;
+        margin: 20px auto;
+        background: #fff;
+        padding: 32px;
+        border: 1px solid #cbd5e1;
+    }
+
+    .imza-kutusu {
+        min-height: 85px;
+        border-top: 1px dashed #64748b;
+        padding-top: 8px;
+    }
+
+    @@media print {
+        header, footer, nav, .navbar, .no-print {
+            display: none !important;
+        }
+
+        .resmi-form {
+            border: none;
+            margin: 0;
+            padding: 0;
+            max-width: 100%;
+        }
+
+        body {
+            background: #fff !important;
+        }
+    }
+</style>
+
+<div class="container">
+    <div class="d-flex justify-content-between align-items-center mt-3 no-print" style="max-width: 900px; margin: 0 auto;">
+        <a asp-action="Index" class="btn btn-sm btn-secondary">Kararlar Ekranına Dön</a>
+        <button type="button" onclick="window.print()" class="btn btn-sm btn-primary fw-bold">Yazdır / PDF Olarak Kaydet</button>
+    </div>
+
+    <div class="resmi-form">
+        <div class="d-flex justify-content-between align-items-start border-bottom pb-3 mb-3">
+            <div>
+                <div class="fw-bold fs-5">T.C. SELÇUK ÜNİVERSİTESİ</div>
+                <div class="fw-bold">MÜHENDİSLİK FAKÜLTESİ — BİLGİSAYAR MÜHENDİSLİĞİ BÖLÜMÜ</div>
+                <div class="text-muted small">Çift Anadal / Yan Dal Programı Mezuniyet, Sertifika veya Kayıt Silme Karar Formu</div>
+            </div>
+            <div class="text-end">
+                <span class="badge bg-dark fs-6">FORM-03</span>
+                <div class="small text-muted mt-1">Karar Tarihi: @Model.KararTarihi.ToString("dd.MM.yyyy")</div>
+            </div>
+        </div>
+
+        <h6 class="fw-bold bg-light p-2 border">1. Öğrenci ve Karar Bilgileri</h6>
+        <table class="table table-sm table-bordered mb-4">
+            <tbody>
+                <tr>
+                    <th style="width: 26%;">Öğrenci Numarası</th>
+                    <td style="width: 24%;">@Model.Ogrenci?.OgrenciNo</td>
+                    <th style="width: 25%;">Program Türü</th>
+                    <td class="fw-bold">@Model.ProgramTuru</td>
+                </tr>
+                <tr>
+                    <th>Adı Soyadı</th>
+                    <td>@Model.Ogrenci?.Ad @Model.Ogrenci?.Soyad</td>
+                    <th>Ana Dal Bölümü</th>
+                    <td>@Model.Ogrenci?.AnaBolum?.BolumAdi</td>
+                </tr>
+                <tr>
+                    <th>Verilen Karar</th>
+                    <td class="fw-bold fs-6">@Model.KararTuru</td>
+                    <th>Yönetim Kurulu Karar No</th>
+                    <td>@(string.IsNullOrWhiteSpace(Model.KararNo) ? "-" : Model.KararNo)</td>
+                </tr>
+                <tr>
+                    <th>Karar Anındaki GNO</th>
+                    <td class="fw-bold">@Model.KararAnindakiGno.ToString("0.00")</td>
+                    <th>Tamamlanan / Hedef AKTS</th>
+                    <td class="fw-bold">@Model.KararAnindakiTamamlananAkts / @Model.KararAnindakiHedefAkts AKTS</td>
+                </tr>
+                <tr>
+                    <th>Dayanak Yönerge Maddesi</th>
+                    <td>@(string.IsNullOrWhiteSpace(Model.DayanakYonergeMaddesi) ? "-" : Model.DayanakYonergeMaddesi)</td>
+                    <th>Kararı Kaydeden</th>
+                    <td>@Model.KarariVerenKullanici</td>
+                </tr>
+            </tbody>
+        </table>
+
+        <h6 class="fw-bold bg-light p-2 border">2. Karar Gerekçesi ve Sistem Uyarı Özeti</h6>
+        <div class="border p-3 mb-4">
+            <div class="mb-2"><strong>Koordinatör / Kurul Gerekçesi:</strong> @Model.Gerekce</div>
+            <div class="small text-muted"><strong>Karar Anındaki Sistem Uyarısı Özeti:</strong> @(string.IsNullOrWhiteSpace(Model.SistemUyarisiOzeti) ? "-" : Model.SistemUyarisiOzeti)</div>
+        </div>
+
+        <h6 class="fw-bold bg-light p-2 border">3. Başarılı / Muaf Ders Özeti (@tamamlananDersler.Count Ders)</h6>
+        <table class="table table-sm table-bordered mb-4" style="font-size: 0.86rem;">
+            <thead class="table-light">
+                <tr>
+                    <th>Ders Kodu</th>
+                    <th>Ders Adı</th>
+                    <th class="text-center" style="width: 70px;">AKTS</th>
+                    <th style="width: 110px;">Durum</th>
+                    <th>Muafiyet / Dönem</th>
+                </tr>
+            </thead>
+            <tbody>
+                @if (!tamamlananDersler.Any())
+                {
+                    <tr><td colspan="5" class="text-center text-muted">Tamamlanan veya muaf ders kaydı bulunmamaktadır.</td></tr>
+                }
+                else
+                {
+                    @foreach (var d in tamamlananDersler)
+                    {
+                        <tr>
+                            <td class="fw-bold">@d.Ders?.DersKodu</td>
+                            <td>@d.Ders?.DersAdi</td>
+                            <td class="text-center">@(d.Yuva?.GerekliAkts ?? d.Ders?.Akts ?? 0)</td>
+                            <td>@d.AkademikDurum</td>
+                            <td class="small">@(!string.IsNullOrWhiteSpace(d.MuafiyetKanitNotu) ? d.MuafiyetKanitNotu : d.DonemAdi)</td>
+                        </tr>
+                    }
+                }
+            </tbody>
+        </table>
+
+        <div class="row text-center mt-5 pt-3 small">
+            <div class="col-4">
+                <div class="imza-kutusu">
+                    <div class="fw-bold">ÇAP / Yan Dal Koordinatörü</div>
+                    <div>@Model.KarariVerenKullanici</div>
+                    <div class="text-muted mt-3">İmza / Tarih</div>
+                </div>
+            </div>
+            <div class="col-4">
+                <div class="imza-kutusu">
+                    <div class="fw-bold">Bölüm Başkanı</div>
+                    <div class="text-muted mt-4">İmza / Tarih</div>
+                </div>
+            </div>
+            <div class="col-4">
+                <div class="imza-kutusu">
+                    <div class="fw-bold">Fakülte Dekanlığı / Birim YK</div>
+                    <div class="text-muted mt-4">Onay / Mühür</div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

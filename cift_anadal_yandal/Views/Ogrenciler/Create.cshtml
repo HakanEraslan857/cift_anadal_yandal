@@ -1,0 +1,110 @@
+@model cift_anadal_yandal.Models.Ogrenciler
+
+@{
+    ViewData["Title"] = "Yeni Öğrenci ve Başvuru Hakkı Ekle";
+}
+
+<div class="container mt-4 mb-5" style="max-width: 680px;">
+    <h2 class="mb-1">Yeni Öğrenci ve Başvuru Hakkı Ekle</h2>
+    <p class="text-muted small mb-3">Öğrenci kaydı ve sisteme giriş hesabı birlikte oluşturulur.</p>
+    <hr />
+
+    <div class="card shadow-sm">
+        <div class="card-body p-4">
+            <form asp-action="Create" method="post">
+                <div asp-validation-summary="ModelOnly" class="alert alert-danger py-2 small"></div>
+
+                <div class="mb-3">
+                    <label asp-for="OgrenciNo" class="form-label fw-bold">Öğrenci Numarası *</label>
+                    <input asp-for="OgrenciNo" class="form-control" maxlength="9" inputmode="numeric"
+                           pattern="[1-9][0-9]{8}" title="0 ile başlamayan tam 9 haneli sayı giriniz." required />
+                    <span asp-validation-for="OgrenciNo" class="text-danger small"></span>
+                </div>
+
+                <div class="row g-3 mb-3">
+                    <div class="col-md-6">
+                        <label asp-for="Ad" class="form-label fw-bold">Ad *</label>
+                        <input asp-for="Ad" class="form-control" required />
+                        <span asp-validation-for="Ad" class="text-danger small"></span>
+                    </div>
+                    <div class="col-md-6">
+                        <label asp-for="Soyad" class="form-label fw-bold">Soyad *</label>
+                        <input asp-for="Soyad" class="form-control" required />
+                        <span asp-validation-for="Soyad" class="text-danger small"></span>
+                    </div>
+                </div>
+
+                <div class="row g-3 mb-3">
+                    <div class="col-md-4">
+                        <label asp-for="GenelNotOrtalamasi" class="form-label fw-bold">GANO *</label>
+                        <input asp-for="GenelNotOrtalamasi" type="text" class="form-control" inputmode="decimal"
+                               placeholder="Örn: 3,30" required />
+                        <span asp-validation-for="GenelNotOrtalamasi" class="text-danger small"></span>
+                    </div>
+                    <div class="col-md-4">
+                        <label asp-for="MevcutYariyil" class="form-label fw-bold">Mevcut Yarıyıl *</label>
+                        <input asp-for="MevcutYariyil" type="number" min="1" max="12" class="form-control"
+                               placeholder="Örn: 3" required />
+                        <span asp-validation-for="MevcutYariyil" class="text-danger small"></span>
+                    </div>
+                    <div class="col-md-4">
+                        <label asp-for="ProgramSuresiYil" class="form-label fw-bold">Program Süresi (Yıl) *</label>
+                        <input asp-for="ProgramSuresiYil" type="number" min="2" max="6" class="form-control"
+                               placeholder="Örn: 4" required />
+                        <span asp-validation-for="ProgramSuresiYil" class="text-danger small"></span>
+                    </div>
+                </div>
+
+                <div class="mb-3">
+                    <label asp-for="AnaBolumId" class="form-label fw-bold">Kayıtlı Olduğu Ana Bölüm *</label>
+                    <select asp-for="AnaBolumId" class="form-select" asp-items="ViewBag.AnaBolumId" required>
+                        <option value="">-- Bölüm Seçiniz --</option>
+                    </select>
+                    <span asp-validation-for="AnaBolumId" class="text-danger small"></span>
+                </div>
+
+                <div class="mb-3">
+                    <label asp-for="BasvuruTuru" class="form-label fw-bold text-primary">Başvuru Türü *</label>
+                    <select asp-for="BasvuruTuru" class="form-select" required>
+                        <option value="">-- Başvuru Türü Seçiniz --</option>
+                        <option value="Çift Anadal">Çift Anadal (ÇAP)</option>
+                        <option value="Yandal">Yandal</option>
+                    </select>
+                    <span asp-validation-for="BasvuruTuru" class="text-danger small"></span>
+                </div>
+
+                <div class="mb-4">
+                    <label class="form-label fw-bold text-primary">Öğrenci Giriş Şifresi *</label>
+                    <input type="text" name="OgrenciSifre" maxlength="64" class="form-control"
+                           placeholder="Öğrencinin sisteme gireceği şifreyi belirleyin" required />
+                    <span class="text-danger small">@Html.ValidationMessage("OgrenciSifre")</span>
+                    <div class="form-text">
+                        8–64 karakter; en az 1 büyük harf, 1 küçük harf ve 1 rakam. Güvenli özel karakterler (<code>!@@#$%^&amp;*_- .?+</code>) kullanılabilir; öğrenci numarası, boşluk, tırnak, noktalı virgül ve <code>--</code> kullanılamaz.
+                    </div>
+                </div>
+
+                <div class="d-flex justify-content-between align-items-center pt-3 border-top">
+                    <a asp-action="Index" class="btn btn-secondary">Listeye Dön</a>
+                    <button type="submit" class="btn btn-primary fw-bold px-4">Öğrenciyi Kaydet</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    @{
+        await Html.RenderPartialAsync("_ValidationScriptsPartial");
+    }
+    <script>
+        if (window.jQuery && $.validator) {
+            $.validator.methods.number = function (value, element) {
+                return this.optional(element) || /^-?\d+([.,]\d+)?$/.test(value.trim());
+            };
+            $.validator.methods.range = function (value, element, param) {
+                var normalized = value.trim().replace(",", ".");
+                return this.optional(element) || (parseFloat(normalized) >= param[0] && parseFloat(normalized) <= param[1]);
+            };
+        }
+    </script>
+}

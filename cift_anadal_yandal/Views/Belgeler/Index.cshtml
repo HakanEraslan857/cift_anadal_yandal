@@ -1,0 +1,752 @@
+﻿@model IEnumerable<cift_anadal_yandal.Models.Belgeler>
+@using System.Text.Json
+
+@{
+    ViewData["Title"] = User.IsInRole("Ogrenci") ? "Belgelerim" : "Belge Arşivi ve Talepler";
+    var aktifTranskript = ViewBag.AktifTranskript as cift_anadal_yandal.Models.DonemSonuTranskriptDonemleri;
+    var talepler = ViewBag.Talepler as List<cift_anadal_yandal.Models.BelgeTalepleri>
+                   ?? new List<cift_anadal_yandal.Models.BelgeTalepleri>();
+    var yeniYuklenenTalepler = ViewBag.YeniYuklenenTalepler as List<cift_anadal_yandal.Models.BelgeTalepleri>
+                               ?? new List<cift_anadal_yandal.Models.BelgeTalepleri>();
+    var ogrenciler = ViewBag.Ogrenciler as List<cift_anadal_yandal.Models.Ogrenciler>
+                     ?? new List<cift_anadal_yandal.Models.Ogrenciler>();
+    var mevcutOgrenci = ViewBag.Ogrenci as cift_anadal_yandal.Models.Ogrenciler;
+    int? acikOgrenciId = ViewBag.AcikOgrenciId as int?;
+    string arananOgrenciNo = ViewBag.ArananOgrenciNo as string ?? "";
+    string? tamEslesenOgrenciNo = ogrenciler.FirstOrDefault(o => o.OgrenciNo == arananOgrenciNo)?.OgrenciNo;
+
+    // Koordinatör / Bölüm Başkanı için belgeleri ve talepleri öğrenci bazında grupla
+    var belgeListesi = Model.ToList();
+    var ogrenciSozluk = new Dictionary<int, cift_anadal_yandal.Models.Ogrenciler>();
+    foreach (var o in ogrenciler) ogrenciSozluk[o.OgrenciId] = o;
+    foreach (var b in belgeListesi.Where(x => x.Ogrenci != null)) ogrenciSozluk.TryAdd(b.OgrenciId, b.Ogrenci!);
+    foreach (var t in talepler.Where(x => x.Ogrenci != null)) ogrenciSozluk.TryAdd(t.OgrenciId, t.Ogrenci!);
+
+    var ogrenciGruplari = belgeListesi.Select(b => b.OgrenciId)
+        .Union(talepler.Select(t => t.OgrenciId))
+        .Distinct()
+        .Where(id => ogrenciSozluk.ContainsKey(id))
+        .Select(id =>
+        {
+            var ogrBelgeler = belgeListesi.Where(b => b.OgrenciId == id).OrderByDescending(b => b.YuklemeTarihi).ToList();
+            var ogrTalepler = talepler.Where(t => t.OgrenciId == id).OrderBy(t => t.Durum == "Yüklendi" ? 0 : (t.Durum == "Bekliyor" ? 1 : 2)).ThenByDescending(t => t.KarsilanmaTarihi ?? t.OlusturmaTarihi).ToList();
+            DateTime? sonBelge = ogrBelgeler.FirstOrDefault()?.YuklemeTarihi;
+            DateTime? sonTalep = ogrTalepler.Select(t => (DateTime?)(t.KarsilanmaTarihi ?? t.OlusturmaTarihi)).Max();
+            DateTime? sonIslem = sonBelge.HasValue && sonTalep.HasValue
+                ? (sonBelge > sonTalep ? sonBelge : sonTalep)
+                : (sonBelge ?? sonTalep);
+
+            return new
+            {
+                Ogrenci = ogrenciSozluk[id],
+                Belgeler = ogrBelgeler,
+                Talepler = ogrTalepler,
+                YeniSayisi = ogrTalepler.Count(t => t.Durum == "Yüklendi"),
+                BekleyenSayisi = ogrTalepler.Count(t => t.Durum == "Bekliyor"),
+                SonIslemTarihi = sonIslem
+            };
+        })
+        .OrderByDescending(g => g.YeniSayisi > 0)
+        .ThenByDescending(g => g.BekleyenSayisi > 0)
+        .ThenByDescending(g => g.SonIslemTarihi)
+        .ToList();
+}
+
+<div class="container-fluid px-4 mt-4 mb-5">
+    <div>
+        <h2>@ViewData["Title"]</h2>
+        <p class="text-muted mb-0">
+            Belgelerinizi PDF formatında (en fazla 5 MB) yükleyebilir ve yüklenmiş belgelerinizi görüntüleyebilirsiniz.
+        </p>
+    </div>
+    <hr />
+
+    @if (TempData["Hata"] != null)
+    {
+        <div class="alert alert-danger fw-bold">@TempData["Hata"]</div>
+    }
+    @if (TempData["Basari"] != null)
+    {
+        <div class="alert alert-success fw-bold">@TempData["Basari"]</div>
+    }
+
+    <!-- 1. BÖLÜM: ÖĞRENCİ GÖRÜNÜMÜ -->
+    @if (User.IsInRole("Ogrenci") && mevcutOgrenci != null)
+    {
+        @if (aktifTranskript != null)
+        {
+            var yuklenen = belgeListesi
+                .Where(b => b.BelgeTuru == "DonemSonuTranskript" &&
+                            b.AktifSurumMu &&
+                            (b.YuklemeTarihi >= aktifTranskript.OlusturmaTarihi || b.DonemAdi == aktifTranskript.DonemAdi))
+                .OrderByDescending(b => b.YuklemeTarihi)
+                .FirstOrDefault();
+
+            <div class="card @(yuklenen != null ? "border-success" : "border-warning") shadow-sm mb-4">
+                <div class="card-header @(yuklenen != null ? "bg-success text-white" : "bg-warning text-dark") d-flex justify-content-between align-items-center flex-wrap gap-2">
+                    <strong>Transkript Yükleme Zorunluluğu</strong>
+                    @if (yuklenen != null)
+                    {
+                        <span class="badge bg-white text-success fw-bold">Yüklendi (@yuklenen.YuklemeTarihi.ToString("dd.MM.yyyy HH:mm"))</span>
+                    }
+                    else
+                    {
+                        <span class="badge bg-dark text-warning fw-bold">Yükleme Bekleniyor</span>
+                    }
+                </div>
+                <div class="card-body bg-white">
+                    @if (!string.IsNullOrWhiteSpace(aktifTranskript.Aciklama))
+                    {
+                        <p class="small text-muted mb-3">@aktifTranskript.Aciklama</p>
+                    }
+                    <form asp-action="BelgeYukle" method="post" enctype="multipart/form-data" class="row g-2 align-items-center">
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="belgeTuru" value="DonemSonuTranskript" />
+                        <input type="hidden" name="aciklama" value="Güncel transkript yüklemesi" />
+                        <div class="col-md-9">
+                            <input type="file" name="dosya" class="form-control form-control-sm" accept=".pdf,application/pdf" required />
+                        </div>
+                        <div class="col-md-3">
+                            <button type="submit" class="btn btn-sm btn-primary fw-bold w-100">
+                                @(yuklenen == null ? "Transkript Yükle (PDF)" : "Transkripti Güncelle (PDF)")
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        }
+
+        @if (talepler.Any())
+        {
+            <div class="card border-info shadow-sm mb-4">
+                <div class="card-header bg-info text-dark fw-bold">
+                    Koordinatör Ek Belge Talepleri
+                </div>
+                <div class="card-body">
+                    <div class="table-responsive">
+                        <table class="table table-sm table-bordered align-middle mb-0 bg-white">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>Talep Başlığı</th>
+                                    <th>Açıklama</th>
+                                    <th style="width: 120px;" class="text-center">Durum</th>
+                                    <th style="width: 380px;">Belge Yükle (PDF)</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var t in talepler)
+                                {
+                                    <tr>
+                                        <td class="fw-bold">@t.Baslik</td>
+                                        <td class="small">@t.Aciklama</td>
+                                        <td class="text-center">
+                                            @if (t.Durum == "Bekliyor")
+                                            {
+                                                <span class="badge bg-warning text-dark">Bekliyor</span>
+                                            }
+                                            else if (t.Durum == "Görüldü")
+                                            {
+                                                <span class="badge bg-success">İncelendi</span>
+                                            }
+                                            else
+                                            {
+                                                <span class="badge bg-success">@t.Durum</span>
+                                            }
+                                        </td>
+                                        <td>
+                                            <form asp-action="BelgeYukle" method="post" enctype="multipart/form-data" class="d-flex gap-1">
+                                                @Html.AntiForgeryToken()
+                                                <input type="hidden" name="belgeTuru" value="@t.BelgeTuru" />
+                                                <input type="hidden" name="talepId" value="@t.TalepId" />
+                                                <input type="hidden" name="aciklama" value="Talep karşılığı: @t.Baslik" />
+                                                <input type="file" name="dosya" class="form-control form-control-sm" accept=".pdf,application/pdf" required />
+                                                <button type="submit" class="btn btn-sm btn-success text-nowrap fw-bold">
+                                                    @(t.Durum == "Bekliyor" ? "Gönder" : "Güncelle")
+                                                </button>
+                                            </form>
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        }
+
+        <h4 class="mb-3">Belge Arşivim</h4>
+        @if (!belgeListesi.Any())
+        {
+            <div class="alert alert-info">Henüz yüklenmiş belgeniz bulunmamaktadır.</div>
+        }
+        else
+        {
+            <div class="table-responsive shadow-sm">
+                <table class="table table-sm table-bordered table-hover align-middle bg-white">
+                    <thead class="table-dark">
+                        <tr>
+                            <th>Belge Türü</th>
+                            <th>Dosya Adı</th>
+                            <th>Yükleyen / Tarih</th>
+                            <th>Açıklama</th>
+                            <th class="text-center" style="width: 140px;">İşlem</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var b in belgeListesi)
+                        {
+                            <tr class="@(!b.AktifSurumMu ? "table-secondary text-muted" : "")">
+                                <td class="fw-bold">@BelgeTuruTurkce(b.BelgeTuru)</td>
+                                <td>
+                                    <div class="small fw-bold">
+                                        @b.OrijinalDosyaAdi
+                                        @if (!b.AktifSurumMu)
+                                        {
+                                            <span class="badge bg-secondary ms-1">Önceki</span>
+                                        }
+                                    </div>
+                                    @if (b.DosyaBoyutuByte > 0)
+                                    {
+                                        <div class="text-muted" style="font-size: 0.78rem;">@(b.DosyaBoyutuByte / 1024) KB</div>
+                                    }
+                                </td>
+                                <td class="small">
+                                    <div><strong>@b.YukleyenKullanici</strong> (@RolTurkce(b.YukleyenRol))</div>
+                                    <div class="text-muted">@b.YuklemeTarihi.ToString("dd.MM.yyyy HH:mm")</div>
+                                </td>
+                                <td class="small">@(string.IsNullOrWhiteSpace(b.Aciklama) ? "-" : b.Aciklama)</td>
+                                <td class="text-center">
+                                    <a asp-action="Indir" asp-route-id="@b.BelgeId" target="_blank" class="btn btn-sm btn-outline-primary fw-bold">
+                                        Görüntüle / İndir
+                                    </a>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    }
+    else
+    {
+        <!-- 2. BÖLÜM: YENİ YÜKLENEN BELGE BİLDİRİMİ (KOORDİNATÖR / BÖLÜM BAŞKANI) -->
+        @if (yeniYuklenenTalepler.Any())
+        {
+            <div class="card border-danger shadow-sm mb-4">
+                <div class="card-header bg-danger text-white d-flex justify-content-between align-items-center flex-wrap gap-2">
+                    <div>
+                        <strong>Yeni Belge Bildirimi</strong>
+                        <span class="badge bg-white text-danger ms-2">@yeniYuklenenTalepler.Count Yeni Yükleme</span>
+                    </div>
+                    @if (User.IsInRole("Koordinator") && yeniYuklenenTalepler.Count > 1)
+                    {
+                        <form asp-action="TumTaleplerGorulduIsaretle" method="post" class="d-inline">
+                            @Html.AntiForgeryToken()
+                            <button type="submit" class="btn btn-sm btn-light text-danger fw-bold">
+                                Tümünü Görüldü İşaretle
+                            </button>
+                        </form>
+                    }
+                </div>
+                <div class="card-body py-2 bg-white">
+                    <div class="list-group list-group-flush">
+                        @foreach (var t in yeniYuklenenTalepler)
+                        {
+                            var ilgiliBelge = belgeListesi.FirstOrDefault(b => b.TalepId == t.TalepId && b.AktifSurumMu);
+                            <div class="list-group-item px-0 py-2 d-flex justify-content-between align-items-center flex-wrap gap-2">
+                                <div class="small">
+                                    <span class="badge bg-success me-1">Yeni Yüklendi</span>
+                                    <strong class="text-dark">@t.Ogrenci?.OgrenciNo - @t.Ogrenci?.Ad @t.Ogrenci?.Soyad</strong>
+                                    istediğiniz <strong>"@t.Baslik"</strong> belgesini yükledi.
+                                    @if (t.KarsilanmaTarihi.HasValue)
+                                    {
+                                        <span class="text-muted ms-1">(@t.KarsilanmaTarihi.Value.ToString("dd.MM.yyyy HH:mm"))</span>
+                                    }
+                                </div>
+                                <div class="d-flex gap-1 align-items-center">
+                                    @if (ilgiliBelge != null)
+                                    {
+                                        <a asp-action="Indir" asp-route-id="@ilgiliBelge.BelgeId" target="_blank" class="btn btn-sm btn-outline-primary fw-bold">
+                                            PDF Görüntüle
+                                        </a>
+                                    }
+                                    <button type="button"
+                                            class="btn btn-sm btn-outline-dark"
+                                            onclick="ogrenciSatiriniAc(@t.OgrenciId)">
+                                        Öğrenciyi Aç
+                                    </button>
+                                    @if (User.IsInRole("Koordinator"))
+                                    {
+                                        <form asp-action="TalepGorulduIsaretle" method="post" class="d-inline">
+                                            @Html.AntiForgeryToken()
+                                            <input type="hidden" name="talepId" value="@t.TalepId" />
+                                            <button type="submit" class="btn btn-sm btn-success fw-bold">Görüldü</button>
+                                        </form>
+                                    }
+                                </div>
+                            </div>
+                        }
+                    </div>
+                </div>
+            </div>
+        }
+
+        <!-- 3. BÖLÜM: KOORDİNATÖR YÖNETİM PANELLERİ -->
+        @if (User.IsInRole("Koordinator"))
+        {
+            <datalist id="aktifOgrenciNoListesi">
+                @foreach (var o in ogrenciler)
+                {
+                    <option value="@o.OgrenciNo">@o.Ad @o.Soyad</option>
+                }
+            </datalist>
+
+            <div class="row g-3 mb-4">
+                <!-- A) EK BELGE TALEP ET -->
+                <div class="col-lg-6">
+                    <div class="card border-info shadow-sm h-100">
+                        <div class="card-header bg-info text-dark fw-bold">+ Öğrenciden Ek Belge İste</div>
+                        <div class="card-body d-flex flex-column">
+                            <form asp-action="EkBelgeTalepEt" method="post" class="d-flex flex-column flex-grow-1">
+                                @Html.AntiForgeryToken()
+                                <div class="mb-2">
+                                    <label for="talepOgrenciNo" class="form-label small fw-bold">Öğrenci Numarası *</label>
+                                    <input type="text"
+                                           id="talepOgrenciNo"
+                                           name="ogrenciNo"
+                                           value="@tamEslesenOgrenciNo"
+                                           list="aktifOgrenciNoListesi"
+                                           class="form-control form-control-sm"
+                                           inputmode="numeric"
+                                           autocomplete="off"
+                                           placeholder="Öğrenci numarası ile ara..."
+                                           oninput="ogrenciBilgiGoster(this, 'talepOgrenciBilgi')"
+                                           required />
+                                    <div id="talepOgrenciBilgi" class="small mt-1"></div>
+                                </div>
+                                <div class="mb-2">
+                                    <label class="form-label small fw-bold">Talep Başlığı *</label>
+                                    <input type="text" name="baslik" class="form-control form-control-sm" placeholder="Örn: Ders İçeriği / Staj Onay Belgesi" required />
+                                </div>
+                                <div class="mb-3 flex-grow-1">
+                                    <label class="form-label small fw-bold">Gerekçe / Açıklama *</label>
+                                    <textarea name="aciklama" class="form-control form-control-sm" rows="4" placeholder="Öğrencinin neden ve hangi belgeyi yüklemesi gerekiyor?" required></textarea>
+                                </div>
+                                <button type="submit" class="btn btn-sm btn-info fw-bold w-100 mt-auto">Ek Belge Talebi Oluştur</button>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- B) KOORDİNATÖR ADINA BELGE YÜKLE -->
+                <div class="col-lg-6">
+                    <div class="card border-success shadow-sm h-100">
+                        <div class="card-header bg-success text-white fw-bold">+ Belge Yükle</div>
+                        <div class="card-body d-flex flex-column">
+                            <form asp-action="BelgeYukle" method="post" enctype="multipart/form-data" class="d-flex flex-column flex-grow-1">
+                                @Html.AntiForgeryToken()
+                                <div class="mb-2">
+                                    <label for="yukleOgrenciNo" class="form-label small fw-bold">Öğrenci Numarası *</label>
+                                    <input type="text"
+                                           id="yukleOgrenciNo"
+                                           name="ogrenciNo"
+                                           value="@tamEslesenOgrenciNo"
+                                           list="aktifOgrenciNoListesi"
+                                           class="form-control form-control-sm"
+                                           inputmode="numeric"
+                                           autocomplete="off"
+                                           placeholder="Öğrenci numarası ile ara..."
+                                           oninput="ogrenciBilgiGoster(this, 'yukleOgrenciBilgi')"
+                                           required />
+                                    <div id="yukleOgrenciBilgi" class="small mt-1"></div>
+                                </div>
+                                <div class="mb-2">
+                                    <label class="form-label small fw-bold">Belge Türü *</label>
+                                    <select name="belgeTuru" class="form-select form-select-sm" required>
+                                        <option value="Transkript">Transkript</option>
+                                        <option value="DonemSonuTranskript">Güncel Transkript</option>
+                                        <option value="ProtokolFormu">Protokol Formu</option>
+                                        <option value="DersKayitFormu">Ders Kayıt Formu</option>
+                                        <option value="EkBelge">Ek Belge</option>
+                                    </select>
+                                </div>
+                                <div class="mb-2">
+                                    <label class="form-label small fw-bold">PDF Dosyası (Maks. 5 MB) *</label>
+                                    <input type="file" name="dosya" class="form-control form-control-sm" accept=".pdf,application/pdf" required />
+                                </div>
+                                <div class="mb-3">
+                                    <label class="form-label small fw-bold">Açıklama</label>
+                                    <input type="text" name="aciklama" class="form-control form-control-sm" placeholder="Açıklama / gerekçe" />
+                                </div>
+                                <button type="submit" class="btn btn-sm btn-success fw-bold w-100 mt-auto">Belgeyi Yükle</button>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        }
+
+        <!-- 4. BÖLÜM: ÖĞRENCİ BAZLI BELGE ARŞİVİ VE TALEPLER (TIKLANINCA AÇILIR) -->
+        <div id="belgeArsivi" class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+            <div>
+                <h4 class="mb-0">Öğrenci Belge Arşivi ve Talepler</h4>
+                <small class="text-muted">Öğrencinin talep geçmişini ve o zamana kadar yüklediği tüm belgeleri görmek için ilgili satıra tıklayınız.</small>
+            </div>
+            <div class="d-flex gap-2 align-items-center">
+                <input type="text"
+                       id="belgeOgrenciAra"
+                       value="@arananOgrenciNo"
+                       class="form-control form-control-sm"
+                       style="min-width: 240px;"
+                       inputmode="numeric"
+                       placeholder="Öğrenci numarası ile ara..."
+                       oninput="belgeOgrenciFiltrele()" />
+                <button type="button"
+                        id="belgeAraTemizleBtn"
+                        class="btn btn-sm btn-outline-secondary text-nowrap @(string.IsNullOrWhiteSpace(arananOgrenciNo) ? "d-none" : "")"
+                        onclick="belgeOgrenciAramaTemizle()">
+                    Temizle
+                </button>
+            </div>
+        </div>
+
+        @if (!ogrenciGruplari.Any())
+        {
+            <div class="alert alert-info">Henüz belge kaydı veya ek belge talebi bulunan öğrenci yoktur.</div>
+        }
+        else
+        {
+            <div id="belgeAramaBos" class="alert alert-warning d-none">
+                Girilen öğrenci numarasına ait belge veya talep kaydı bulunamadı.
+            </div>
+
+            <div class="table-responsive shadow-sm">
+                <table class="table table-bordered table-hover align-middle mb-0 bg-white" id="belgeOgrenciTablosu">
+                    <thead class="table-dark">
+                        <tr>
+                            <th>Öğrenci Numarası</th>
+                            <th>Adı Soyadı</th>
+                            <th>Son İşlem Tarihi</th>
+                            <th class="text-center">Talep / Bildirim Durumu</th>
+                            <th class="text-center">Belgeler</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var g in ogrenciGruplari)
+                        {
+                            var ogr = g.Ogrenci;
+                            string collapseId = $"belgeDetay_{ogr.OgrenciId}";
+                            bool acikMi = (acikOgrenciId != null && acikOgrenciId == ogr.OgrenciId);
+
+                            <!-- ÖĞRENCİ ÖZET SATIRI -->
+                            <tr id="belgeOzet_@ogr.OgrenciId"
+                                class="belge-ogrenci-satir @(g.YeniSayisi > 0 ? "table-warning" : "")"
+                                data-ogrenci-no="@ogr.OgrenciNo"
+                                data-detay-id="@collapseId"
+                                style="cursor: pointer;"
+                                data-bs-toggle="collapse"
+                                data-bs-target="#@collapseId"
+                                aria-expanded="@(acikMi ? "true" : "false")">
+                                <td class="fw-bold">@ogr.OgrenciNo</td>
+                                <td class="fw-bold text-primary">@ogr.Ad @ogr.Soyad</td>
+                                <td>@(g.SonIslemTarihi?.ToString("dd.MM.yyyy HH:mm") ?? "-")</td>
+                                <td class="text-center">
+                                    @if (g.YeniSayisi > 0)
+                                    {
+                                        <span class="badge bg-danger">Yeni Belge Yüklendi (@g.YeniSayisi)</span>
+                                    }
+                                    @if (g.BekleyenSayisi > 0)
+                                    {
+                                        <span class="badge bg-warning text-dark ms-1">@g.BekleyenSayisi Bekleyen Talep</span>
+                                    }
+                                    @if (g.YeniSayisi == 0 && g.BekleyenSayisi == 0)
+                                    {
+                                        if (g.Talepler.Any())
+                                        {
+                                            <span class="badge bg-success">Tüm Talepler Karşılandı</span>
+                                        }
+                                        else
+                                        {
+                                            <span class="badge bg-secondary">Talep Yok</span>
+                                        }
+                                    }
+                                </td>
+                                <td class="text-center">
+                                    <button type="button" class="btn btn-sm btn-outline-dark">
+                                        Belgeleri Gör (@g.Belgeler.Count Belge@(g.Talepler.Any() ? $" | {g.Talepler.Count} Talep" : "")) ▼
+                                    </button>
+                                </td>
+                            </tr>
+
+                            <!-- AÇILIR DETAY SATIRI -->
+                            <tr class="collapse @(acikMi ? "show" : "") bg-light" id="@collapseId">
+                                <td colspan="5" class="p-4">
+
+                                    <!-- A) ÖĞRENCİNİN EK BELGE TALEPLERİ -->
+                                    @if (g.Talepler.Any())
+                                    {
+                                        <div class="card border-info shadow-sm mb-3">
+                                            <div class="card-header bg-info text-dark fw-bold">
+                                                @ogr.OgrenciNo - @ogr.Ad @ogr.Soyad | İstenen Ek Belgeler (@g.Talepler.Count)
+                                            </div>
+                                            <div class="card-body p-0">
+                                                <div class="table-responsive">
+                                                    <table class="table table-sm table-bordered align-middle mb-0 bg-white">
+                                                        <thead class="table-light">
+                                                            <tr>
+                                                                <th>Talep Başlığı</th>
+                                                                <th>Açıklama</th>
+                                                                <th style="width: 135px;">Talep Tarihi</th>
+                                                                <th style="width: 135px;" class="text-center">Durum</th>
+                                                                <th style="width: 220px;" class="text-center">İşlem</th>
+                                                            </tr>
+                                                        </thead>
+                                                        <tbody>
+                                                            @foreach (var t in g.Talepler)
+                                                            {
+                                                                var karsilikBelge = g.Belgeler.FirstOrDefault(b => b.TalepId == t.TalepId && b.AktifSurumMu);
+                                                                <tr class="@(t.Durum == "Yüklendi" ? "table-success" : "")">
+                                                                    <td class="fw-bold">@t.Baslik</td>
+                                                                    <td class="small text-muted">@t.Aciklama</td>
+                                                                    <td class="small">@t.OlusturmaTarihi.ToString("dd.MM.yyyy HH:mm")</td>
+                                                                    <td class="text-center">
+                                                                        @if (t.Durum == "Yüklendi")
+                                                                        {
+                                                                            <span class="badge bg-danger">Yeni Yüklendi</span>
+                                                                        }
+                                                                        else if (t.Durum == "Bekliyor")
+                                                                        {
+                                                                            <span class="badge bg-warning text-dark">Bekliyor</span>
+                                                                        }
+                                                                        else
+                                                                        {
+                                                                            <span class="badge bg-success">Görüldü</span>
+                                                                        }
+                                                                    </td>
+                                                                    <td class="text-center">
+                                                                        <div class="d-flex justify-content-center gap-1 flex-wrap">
+                                                                            @if (karsilikBelge != null)
+                                                                            {
+                                                                                <a asp-action="Indir" asp-route-id="@karsilikBelge.BelgeId" target="_blank" class="btn btn-sm btn-outline-primary fw-bold">
+                                                                                    PDF Görüntüle
+                                                                                </a>
+                                                                            }
+                                                                            else
+                                                                            {
+                                                                                <span class="small text-muted">Henüz yüklenmedi</span>
+                                                                            }
+
+                                                                            @if (User.IsInRole("Koordinator") && t.Durum == "Yüklendi")
+                                                                            {
+                                                                                <form asp-action="TalepGorulduIsaretle" method="post" class="d-inline">
+                                                                                    @Html.AntiForgeryToken()
+                                                                                    <input type="hidden" name="talepId" value="@t.TalepId" />
+                                                                                    <input type="hidden" name="acikTut" value="true" />
+                                                                                    <button type="submit" class="btn btn-sm btn-success fw-bold">Görüldü</button>
+                                                                                </form>
+                                                                            }
+                                                                        </div>
+                                                                    </td>
+                                                                </tr>
+                                                            }
+                                                        </tbody>
+                                                    </table>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    }
+
+                                    <!-- B) ÖĞRENCİNİN O ZAMANA KADAR YÜKLEDİĞİ TÜM BELGELER -->
+                                    <div class="card border-secondary shadow-sm">
+                                        <div class="card-header bg-secondary text-white fw-bold">
+                                            @ogr.OgrenciNo - @ogr.Ad @ogr.Soyad | Yüklenen Tüm Belgeler (@g.Belgeler.Count)
+                                        </div>
+                                        <div class="card-body p-0">
+                                            @if (!g.Belgeler.Any())
+                                            {
+                                                <div class="p-3 small text-muted bg-white">Bu öğrenci için henüz yüklenmiş belge bulunmamaktadır.</div>
+                                            }
+                                            else
+                                            {
+                                                <div class="table-responsive">
+                                                    <table class="table table-sm table-bordered table-hover align-middle mb-0 bg-white">
+                                                        <thead class="table-light">
+                                                            <tr>
+                                                                <th>Belge Türü</th>
+                                                                <th>Dosya Adı</th>
+                                                                <th>Yükleyen / Tarih</th>
+                                                                <th>Açıklama</th>
+                                                                <th class="text-center" style="width: 145px;">İşlem</th>
+                                                            </tr>
+                                                        </thead>
+                                                        <tbody>
+                                                            @foreach (var b in g.Belgeler)
+                                                            {
+                                                                <tr class="@(!b.AktifSurumMu ? "table-secondary text-muted" : "")">
+                                                                    <td class="fw-bold">@BelgeTuruTurkce(b.BelgeTuru)</td>
+                                                                    <td>
+                                                                        <div class="small fw-bold">
+                                                                            @b.OrijinalDosyaAdi
+                                                                            @if (!b.AktifSurumMu)
+                                                                            {
+                                                                                <span class="badge bg-secondary ms-1">Önceki</span>
+                                                                            }
+                                                                        </div>
+                                                                        @if (b.DosyaBoyutuByte > 0)
+                                                                        {
+                                                                            <div class="text-muted" style="font-size: 0.78rem;">@(b.DosyaBoyutuByte / 1024) KB</div>
+                                                                        }
+                                                                    </td>
+                                                                    <td class="small">
+                                                                        <div><strong>@b.YukleyenKullanici</strong> (@RolTurkce(b.YukleyenRol))</div>
+                                                                        <div class="text-muted">@b.YuklemeTarihi.ToString("dd.MM.yyyy HH:mm")</div>
+                                                                    </td>
+                                                                    <td class="small">@(string.IsNullOrWhiteSpace(b.Aciklama) ? "-" : b.Aciklama)</td>
+                                                                    <td class="text-center">
+                                                                        <a asp-action="Indir" asp-route-id="@b.BelgeId" target="_blank" class="btn btn-sm btn-outline-primary fw-bold">
+                                                                            Görüntüle / İndir
+                                                                        </a>
+                                                                    </td>
+                                                                </tr>
+                                                            }
+                                                        </tbody>
+                                                    </table>
+                                                </div>
+                                            }
+                                        </div>
+                                    </div>
+
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    }
+</div>
+
+@if (!User.IsInRole("Ogrenci"))
+{
+    @section Scripts {
+        <script>
+            var ogrenciHaritasi = @Html.Raw(JsonSerializer.Serialize(
+                                                ogrenciler.ToDictionary(o => o.OgrenciNo, o => $"{o.Ad} {o.Soyad}")
+                        ));
+
+            function ogrenciBilgiGoster(input, hedefId) {
+                var hedef = document.getElementById(hedefId);
+                if (!hedef) return;
+
+                var no = (input.value || "").trim();
+                if (!no) {
+                    hedef.innerHTML = "";
+                    return;
+                }
+
+                if (Object.prototype.hasOwnProperty.call(ogrenciHaritasi, no)) {
+                    hedef.className = "small mt-1 text-success fw-semibold";
+                    hedef.textContent = "Seçilen öğrenci: " + ogrenciHaritasi[no];
+                } else {
+                    hedef.className = "small mt-1 text-muted";
+                    hedef.textContent = "Öğrenci numarasını tam giriniz veya listeden seçiniz.";
+                }
+            }
+
+            function belgeOgrenciFiltrele() {
+                var input = document.getElementById("belgeOgrenciAra");
+                var temizleBtn = document.getElementById("belgeAraTemizleBtn");
+                var bosUyari = document.getElementById("belgeAramaBos");
+                if (!input) return;
+
+                var aranan = input.value.trim().toLowerCase();
+                if (temizleBtn) temizleBtn.classList.toggle("d-none", aranan === "");
+
+                var satirlar = document.querySelectorAll("#belgeOgrenciTablosu tbody tr.belge-ogrenci-satir");
+                var gorunen = 0;
+
+                satirlar.forEach(function (tr) {
+                    var no = (tr.getAttribute("data-ogrenci-no") || "").toLowerCase();
+                    var detayId = tr.getAttribute("data-detay-id");
+                    var detaySatir = detayId ? document.getElementById(detayId) : null;
+
+                    var eslesti = !aranan || no.includes(aranan);
+                    tr.style.display = eslesti ? "" : "none";
+
+                    if (detaySatir) {
+                        if (!eslesti) {
+                            detaySatir.classList.remove("show");
+                            detaySatir.style.display = "none";
+                        } else {
+                            detaySatir.style.display = "";
+                        }
+                    }
+
+                    if (eslesti) gorunen++;
+                });
+
+                if (bosUyari) {
+                    bosUyari.classList.toggle("d-none", gorunen > 0);
+                }
+            }
+
+            function belgeOgrenciAramaTemizle() {
+                var input = document.getElementById("belgeOgrenciAra");
+                if (input) {
+                    input.value = "";
+                    belgeOgrenciFiltrele();
+                    input.focus();
+                }
+            }
+
+            function ogrenciSatiriniAc(ogrenciId) {
+                var aramaInput = document.getElementById("belgeOgrenciAra");
+                if (aramaInput && aramaInput.value.trim() !== "") {
+                    aramaInput.value = "";
+                    belgeOgrenciFiltrele();
+                }
+
+                var ozetSatir = document.getElementById("belgeOzet_" + ogrenciId);
+                var detaySatir = document.getElementById("belgeDetay_" + ogrenciId);
+                if (detaySatir) {
+                    bootstrap.Collapse.getOrCreateInstance(detaySatir).show();
+                }
+                if (ozetSatir) {
+                    ozetSatir.scrollIntoView({ behavior: "smooth", block: "center" });
+                }
+            }
+
+            document.addEventListener("DOMContentLoaded", function () {
+                var talepInput = document.getElementById("talepOgrenciNo");
+                var yukleInput = document.getElementById("yukleOgrenciNo");
+                if (talepInput && talepInput.value) ogrenciBilgiGoster(talepInput, "talepOgrenciBilgi");
+                if (yukleInput && yukleInput.value) ogrenciBilgiGoster(yukleInput, "yukleOgrenciBilgi");
+
+                var belgeAra = document.getElementById("belgeOgrenciAra");
+                if (belgeAra && belgeAra.value.trim() !== "") {
+                    belgeOgrenciFiltrele();
+                }
+            });
+        </script>
+    }
+}
+
+@functions {
+    string BelgeTuruTurkce(string? tur) => tur switch
+    {
+        "DonemSonuTranskript" => "Güncel Transkript",
+        "ProtokolFormu" => "Protokol Formu",
+        "DersKayitFormu" => "Ders Kayıt Formu",
+        "EkBelge" => "Ek Belge",
+        "Transkript" => "Transkript",
+        _ => tur ?? "-"
+    };
+
+    string RolTurkce(string? rol) => rol switch
+    {
+        "Koordinator" => "Koordinatör",
+        "Ogrenci" => "Öğrenci",
+        "BolumBaskani" => "Bölüm Başkanı",
+        _ => rol ?? "-"
+    };
+}

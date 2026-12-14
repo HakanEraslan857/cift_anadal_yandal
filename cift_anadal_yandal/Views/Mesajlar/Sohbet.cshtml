@@ -1,0 +1,93 @@
+﻿@model IEnumerable<cift_anadal_yandal.Models.Mesajlar>
+
+@{
+    ViewData["Title"] = "Öğrenci Sohbeti";
+    var ogrenci = ViewBag.Ogrenci as cift_anadal_yandal.Models.Ogrenciler;
+}
+
+<div class="container mt-4 mb-5" style="max-width: 900px;">
+    <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+        <div>
+            <h3 class="mb-0">@ogrenci?.OgrenciNo — @ogrenci?.Ad @ogrenci?.Soyad</h3>
+            <small class="text-muted">@ogrenci?.AnaBolum?.BolumAdi | @ogrenci?.BasvuruTuru | Kalıcı (Silinemez) Yazışma</small>
+        </div>
+        <a asp-action="Panel" class="btn btn-sm btn-secondary">Mesaj Paneline Dön</a>
+    </div>
+
+    @if (TempData["Hata"] != null)
+    {
+        <div class="alert alert-danger fw-bold">@TempData["Hata"]</div>
+    }
+
+    <div class="card shadow-sm border-primary">
+        <div class="card-body bg-light" id="mesajKutusu" style="height: 460px; overflow-y: auto;">
+            @if (!Model.Any())
+            {
+                <div class="text-center text-muted mt-5">
+                    Bu öğrenciyle henüz mesajlaşma kaydı bulunmamaktadır.
+                </div>
+            }
+            else
+            {
+                @foreach (var m in Model)
+                {
+                    bool benimMesajim = m.GonderenRol == "Koordinator";
+                    <div class="d-flex mb-3 @(benimMesajim ? "justify-content-end" : "justify-content-start")">
+                        <div class="p-3 rounded shadow-sm @(benimMesajim ? "bg-success text-white" : "bg-white border")" style="max-width: 78%;">
+                            <div class="d-flex justify-content-between align-items-center gap-3 mb-1 small @(benimMesajim ? "text-white-50" : "text-muted")">
+                                <strong class="@(benimMesajim ? "text-white" : "text-dark")">@m.GonderenAd</strong>
+                                <span>@m.GonderimTarihi.ToString("dd.MM.yyyy HH:mm:ss")</span>
+                            </div>
+                            <div style="white-space: pre-wrap;">@m.MesajMetni</div>
+
+                            @if (!string.IsNullOrWhiteSpace(m.EkDosyaAdi))
+                            {
+                                <div class="mt-2 pt-2 border-top @(benimMesajim ? "border-light" : "")">
+                                    <a asp-action="EkIndir" asp-route-mesajId="@m.MesajId" target="_blank"
+                                       class="btn btn-sm @(benimMesajim ? "btn-light text-success" : "btn-outline-primary") fw-bold">
+                                        Ek: @(m.EkOrijinalAd ?? "Dosya")
+                                        @if (m.EkBoyutByte.HasValue)
+                                        {
+                                            <span class="fw-normal small">(@(Math.Max(1, m.EkBoyutByte.Value / 1024)) KB)</span>
+                                        }
+                                    </a>
+                                </div>
+                            }
+
+                            @if (benimMesajim)
+                            {
+                                <div class="text-end mt-1" style="font-size: 0.72rem; opacity: 0.85;">
+                                    @(m.OkunduMu ? $"Öğrenci okudu ({m.OkunmaTarihi?.ToString("dd.MM HH:mm")})" : "İletildi")
+                                </div>
+                            }
+                        </div>
+                    </div>
+                }
+            }
+        </div>
+
+        <div class="card-footer bg-white">
+            <form asp-action="KoordinatorMesajGonder" method="post" enctype="multipart/form-data">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="ogrenciId" value="@ogrenci?.OgrenciId" />
+                <div class="mb-2">
+                    <textarea name="mesajMetni" class="form-control" rows="2" placeholder="Öğrenciye yanıtınızı yazınız..."></textarea>
+                </div>
+                <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+                    <div class="d-flex align-items-center gap-2">
+                        <input type="file" name="ekDosya" class="form-control form-control-sm" style="max-width: 310px;" accept=".pdf,.jpg,.jpeg,.png" />
+                        <small class="text-muted">PDF, JPG, PNG (Maks. 5 MB)</small>
+                    </div>
+                    <button type="submit" class="btn btn-success fw-bold px-4">Gönder</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        var kutu = document.getElementById("mesajKutusu");
+        if (kutu) kutu.scrollTop = kutu.scrollHeight;
+    </script>
+}

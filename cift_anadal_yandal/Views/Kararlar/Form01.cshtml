@@ -1,0 +1,161 @@
+﻿@model cift_anadal_yandal.Models.Basvurular
+
+@{
+    ViewData["Title"] = "FORM01 - Başvuru ve Yönerge Uygunluk Formu";
+    var kontroller = ViewBag.KuralKontrolleri as List<cift_anadal_yandal.Models.BasvuruKuralKontrolleri>
+                     ?? new List<cift_anadal_yandal.Models.BasvuruKuralKontrolleri>();
+    var surum = ViewBag.KuralSurumu as cift_anadal_yandal.Models.YonergeKuralSurumleri;
+}
+
+<style>
+    .resmi-form {
+        max-width: 900px;
+        margin: 20px auto;
+        background: #fff;
+        padding: 32px;
+        border: 1px solid #cbd5e1;
+    }
+
+    .imza-kutusu {
+        min-height: 85px;
+        border-top: 1px dashed #64748b;
+        padding-top: 8px;
+    }
+
+    @@media print {
+        header, footer, nav, .navbar, .no-print {
+            display: none !important;
+        }
+
+        .resmi-form {
+            border: none;
+            margin: 0;
+            padding: 0;
+            max-width: 100%;
+        }
+
+        body {
+            background: #fff !important;
+        }
+    }
+</style>
+
+<div class="container">
+    <div class="d-flex justify-content-between align-items-center mt-3 no-print" style="max-width: 900px; margin: 0 auto;">
+        <a asp-action="Index" class="btn btn-sm btn-secondary">Kararlar Ekranına Dön</a>
+        <button type="button" onclick="window.print()" class="btn btn-sm btn-primary fw-bold">Yazdır / PDF Olarak Kaydet</button>
+    </div>
+
+    <div class="resmi-form">
+        <div class="d-flex justify-content-between align-items-start border-bottom pb-3 mb-3">
+            <div>
+                <div class="fw-bold fs-5">T.C. SELÇUK ÜNİVERSİTESİ</div>
+                <div class="fw-bold">MÜHENDİSLİK FAKÜLTESİ — BİLGİSAYAR MÜHENDİSLİĞİ BÖLÜMÜ</div>
+                <div class="text-muted small">Çift Anadal / Yan Dal Başvuru ve Yönerge Uygunluk Değerlendirme Formu</div>
+            </div>
+            <div class="text-end">
+                <span class="badge bg-dark fs-6">FORM-01</span>
+                <div class="small text-muted mt-1">Çıktı Tarihi: @DateTime.UtcNow.AddHours(3).ToString("dd.MM.yyyy")</div>
+            </div>
+        </div>
+
+        <h6 class="fw-bold bg-light p-2 border">1. Öğrenci ve Başvuru Bilgileri</h6>
+        <table class="table table-sm table-bordered mb-4">
+            <tbody>
+                <tr>
+                    <th style="width: 28%;">Öğrenci Numarası</th>
+                    <td style="width: 22%;">@Model.Ogrenci?.OgrenciNo</td>
+                    <th style="width: 25%;">Başvuru Türü</th>
+                    <td class="fw-bold">@Model.BasvuruTuru</td>
+                </tr>
+                <tr>
+                    <th>Adı Soyadı</th>
+                    <td>@Model.Ogrenci?.Ad @Model.Ogrenci?.Soyad</td>
+                    <th>Başvuru Tarihi</th>
+                    <td>@Model.BasvuruTarihi?.ToString("dd.MM.yyyy HH:mm")</td>
+                </tr>
+                <tr>
+                    <th>Ana Dal Bölümü</th>
+                    <td>@Model.Ogrenci?.AnaBolum?.BolumAdi</td>
+                    <th>Hedef Bölüm</th>
+                    <td>@(Model.HedefBolum?.BolumAdi ?? "Bilgisayar Mühendisliği")</td>
+                </tr>
+                <tr>
+                    <th>Genel Not Ortalaması</th>
+                    <td class="fw-bold">@Model.Ogrenci?.GenelNotOrtalamasi.ToString("0.00")</td>
+                    <th>Başvuru Durumu</th>
+                    <td class="fw-bold">@Model.Durum</td>
+                </tr>
+            </tbody>
+        </table>
+
+        <h6 class="fw-bold bg-light p-2 border">
+            2. Başvuru Anı Yönerge Kural Denetimi (Dondurulmuş Kayıt)
+            @if (surum != null)
+            {
+                <span class="fw-normal small text-muted ms-2">
+                    — @surum.YonergeAdi (v@(surum.SurumNo), Senato: @surum.SenatoKararNo / @surum.SenatoKararTarihi.ToString("dd.MM.yyyy"))
+                </span>
+            }
+        </h6>
+        <table class="table table-sm table-bordered mb-4">
+            <thead class="table-light">
+                <tr>
+                    <th>Kural</th>
+                    <th>Yönerge Maddesi</th>
+                    <th>Beklenen Şart</th>
+                    <th>Öğrenci Değeri</th>
+                    <th class="text-center">Sonuç</th>
+                </tr>
+            </thead>
+            <tbody>
+                @if (!kontroller.Any())
+                {
+                    <tr><td colspan="5" class="text-center text-muted">Bu başvuru için otomatik kural kontrol kaydı bulunmuyor.</td></tr>
+                }
+                else
+                {
+                    @foreach (var k in kontroller)
+                    {
+                        <tr>
+                            <td>@k.KuralAdi</td>
+                            <td class="small">@k.YonergeMaddesi</td>
+                            <td>@k.BeklenenDeger</td>
+                            <td class="fw-bold">@k.OgrenciDegeri</td>
+                            <td class="text-center fw-bold">@(k.GectiMi ? "UYGUN" : "SAĞLAMIYOR")</td>
+                        </tr>
+                    }
+                }
+            </tbody>
+        </table>
+
+        @if (!string.IsNullOrWhiteSpace(Model.Gerekce))
+        {
+            <div class="border p-2 mb-4 small">
+                <strong>Değerlendirme / Gerekçe Notu:</strong> @Model.Gerekce
+            </div>
+        }
+
+        <div class="row text-center mt-5 pt-3 small">
+            <div class="col-4">
+                <div class="imza-kutusu">
+                    <div class="fw-bold">Öğrenci</div>
+                    <div>@Model.Ogrenci?.Ad @Model.Ogrenci?.Soyad</div>
+                    <div class="text-muted mt-3">İmza / Tarih</div>
+                </div>
+            </div>
+            <div class="col-4">
+                <div class="imza-kutusu">
+                    <div class="fw-bold">ÇAP / Yan Dal Koordinatörü</div>
+                    <div class="text-muted mt-4">İmza / Tarih</div>
+                </div>
+            </div>
+            <div class="col-4">
+                <div class="imza-kutusu">
+                    <div class="fw-bold">Bölüm Başkanı</div>
+                    <div class="text-muted mt-4">İmza / Mühür</div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

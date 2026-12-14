@@ -1,0 +1,219 @@
+﻿@model IEnumerable<cift_anadal_yandal.Models.Kullanicilar>
+
+@{
+    ViewData["Title"] = "Şifre Yönetimi";
+    var ogrenciAdlari = ViewBag.OgrenciAdlari as Dictionary<string, string> ?? new Dictionary<string, string>();
+    string mevcutKullanici = User.Identity?.Name ?? "";
+}
+
+<div class="container mt-4 mb-5">
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+        <div>
+            <h2 class="mb-1">Kullanıcı ve Şifre Yönetimi</h2>
+        </div>
+    </div>
+    <hr />
+
+    @if (TempData["Hata"] != null)
+    {
+        <div class="alert alert-danger fw-bold">@TempData["Hata"]</div>
+    }
+    @if (TempData["Basari"] != null)
+    {
+        <div class="alert alert-success fw-bold">@TempData["Basari"]</div>
+    }
+
+    <!-- ARAMA VE ROL FİLTRESİ -->
+    <div class="row g-2 mb-3">
+        <div class="col-md-5">
+            <input type="text" id="kullaniciAra" class="form-control form-control-sm"
+                   placeholder="Kullanıcı adı, öğrenci no veya ad soyad ara..." oninput="tabloyuFiltrele()" />
+        </div>
+        <div class="col-md-3">
+            <select id="rolFiltre" class="form-select form-select-sm" onchange="tabloyuFiltrele()">
+                <option value="">Tüm Roller</option>
+                <option value="Koordinator">Koordinatör</option>
+                <option value="BolumBaskani">Bölüm Başkanı</option>
+                <option value="Ogrenci">Öğrenci</option>
+            </select>
+        </div>
+    </div>
+
+    <div class="table-responsive shadow-sm rounded border bg-white">
+        <table class="table table-hover align-middle mb-0" id="kullaniciTablosu">
+            <thead class="table-dark">
+                <tr>
+                    <th>Kullanıcı Adı / Öğrenci No</th>
+                    <th>Ad Soyad / Açıklama</th>
+                    <th style="width: 170px;">Rol</th>
+                    <th style="width: 180px;" class="text-end">İşlem</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var k in Model)
+                {
+                    bool kendiHesabi = (k.KullaniciAdi == mevcutKullanici && k.Rol == "Koordinator");
+                    string adSoyad = k.Rol switch
+                    {
+                        "Koordinator" => "ÇAP / Yan Dal Koordinatörü",
+                        "BolumBaskani" => "Bölüm Başkanı",
+                        "Ogrenci" => ogrenciAdlari.TryGetValue(k.KullaniciAdi, out var ad) ? ad : "Öğrenci Kaydı Yok",
+                        _ => k.Rol
+                    };
+
+                    string rolRozet = k.Rol switch
+                    {
+                        "Koordinator" => "bg-primary",
+                        "BolumBaskani" => "bg-danger",
+                        _ => "bg-secondary"
+                    };
+
+                    string rolYazi = k.Rol switch
+                    {
+                        "Koordinator" => "Koordinatör",
+                        "BolumBaskani" => "Bölüm Başkanı",
+                        _ => "Öğrenci"
+                    };
+
+                    <tr data-rol="@k.Rol" data-arama="@($"{k.KullaniciAdi} {adSoyad}".ToLowerInvariant())">
+                        <td class="fw-bold">
+                            @k.KullaniciAdi
+                            @if (kendiHesabi)
+                            {
+                                <span class="badge bg-success ms-1">Siz</span>
+                            }
+                        </td>
+                        <td>@adSoyad</td>
+                        <td><span class="badge @rolRozet">@rolYazi</span></td>
+                        <td class="text-end">
+                            <button type="button"
+                                    class="btn btn-sm btn-warning fw-bold"
+                                    data-kullanici-adi="@k.KullaniciAdi"
+                                    data-rol="@k.Rol"
+                                    data-rol-yazi="@rolYazi"
+                                    data-ad-soyad="@adSoyad"
+                                    onclick="sifreModalAc(this)">
+                                Şifre Değiştir
+                            </button>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- ŞİFRE DEĞİŞTİRME PENCERESİ -->
+<div class="modal fade" id="sifreModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <form asp-action="SifreDegistir" method="post" onsubmit="return sifreFormuKontrolEt()">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="kullaniciAdi" id="modalKullaniciAdi" />
+                <input type="hidden" name="rol" id="modalRol" />
+
+                <div class="modal-header bg-warning">
+                    <h5 class="modal-title fw-bold text-dark">Şifre Değiştir</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Kapat"></button>
+                </div>
+
+                <div class="modal-body">
+                    <div class="mb-3 p-2 bg-light rounded border small">
+                        <strong>Hesap:</strong> <span id="modalHesapBilgi"></span>
+                    </div>
+
+                    <div id="modalHataAlani" class="alert alert-danger py-2 px-3 small d-none"></div>
+
+                    <div class="mb-3">
+                        <label for="yeniSifre" class="form-label fw-bold small">Yeni Şifre *</label>
+                        <input type="password" name="yeniSifre" id="yeniSifre" maxlength="64" class="form-control" required autocomplete="new-password" />
+                        <div class="form-text">
+                            8–64 karakter; en az 1 büyük harf, 1 küçük harf ve 1 rakam. Güvenli özel karakterler (<code>!@@#$%^&amp;*_-.?+</code>) kullanılabilir; kullanıcı adı/öğrenci numarası, boşluk, tırnak, noktalı virgül ve <code>--</code> kullanılamaz.
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="yeniSifreTekrar" class="form-label fw-bold small">Yeni Şifre (Tekrar) *</label>
+                        <input type="password" name="yeniSifreTekrar" id="yeniSifreTekrar" maxlength="64" class="form-control" required autocomplete="new-password" />
+                    </div>
+
+                    <div class="mb-2">
+                        <label for="sifreGerekce" class="form-label fw-bold small">Gerekçe (İsteğe bağlı)</label>
+                        <input type="text" name="gerekce" id="sifreGerekce" class="form-control" placeholder="Örn: Öğrenci şifre sıfırlama talebi" />
+                    </div>
+                </div>
+
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Vazgeç</button>
+                    <button type="submit" class="btn btn-primary fw-bold px-4">Şifreyi Güncelle</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        function tabloyuFiltrele() {
+            var aranan = document.getElementById("kullaniciAra").value.toLowerCase().trim();
+            var seciliRol = document.getElementById("rolFiltre").value;
+            var satirlar = document.querySelectorAll("#kullaniciTablosu tbody tr");
+
+            satirlar.forEach(function (tr) {
+                var rol = tr.getAttribute("data-rol");
+                var metin = tr.getAttribute("data-arama");
+                var rolUygun = !seciliRol || rol === seciliRol;
+                var aramaUygun = !aranan || metin.includes(aranan);
+                tr.style.display = (rolUygun && aramaUygun) ? "" : "none";
+            });
+        }
+
+        function sifreModalAc(btn) {
+            var kullaniciAdi = btn.getAttribute("data-kullanici-adi") || "";
+            var rol = btn.getAttribute("data-rol") || "";
+            var rolYazi = btn.getAttribute("data-rol-yazi") || "";
+            var adSoyad = btn.getAttribute("data-ad-soyad") || "";
+
+            document.getElementById("modalKullaniciAdi").value = kullaniciAdi;
+            document.getElementById("modalRol").value = rol;
+            document.getElementById("modalHesapBilgi").innerText = kullaniciAdi + " — " + adSoyad + " (" + rolYazi + ")";
+            document.getElementById("yeniSifre").value = "";
+            document.getElementById("yeniSifreTekrar").value = "";
+            document.getElementById("sifreGerekce").value = "";
+
+            var hataKutusu = document.getElementById("modalHataAlani");
+            hataKutusu.classList.add("d-none");
+            hataKutusu.innerText = "";
+
+            var modal = new bootstrap.Modal(document.getElementById("sifreModal"));
+            modal.show();
+        }
+
+        function sifreFormuKontrolEt() {
+            var kullaniciAdi = (document.getElementById("modalKullaniciAdi").value || "").trim();
+            var sifre = document.getElementById("yeniSifre").value;
+            var tekrar = document.getElementById("yeniSifreTekrar").value;
+            var hataKutusu = document.getElementById("modalHataAlani");
+            var mesaj = "";
+
+            if (sifre !== tekrar) {
+                mesaj = "Girilen yeni şifreler birbiriyle eşleşmiyor.";
+            } else if (sifre.length < 8 || sifre.length > 64) {
+                mesaj = "Şifre en az 8, en fazla 64 karakter uzunluğunda olmalıdır.";
+            } else if (!/^[a-zA-Z0-9çÇğĞıİöÖşŞüÜ!\u0040#$%^&*_\-.?+]+$/.test(sifre) || sifre.includes("--")) {
+                mesaj = "Şifre yalnızca harf, rakam ve güvenli özel karakterler (!\u0040#$%^&*_-.?+) içerebilir; tırnak, noktalı virgül, boşluk ve '--' kullanılamaz.";
+            } else if (!/[A-ZÇĞİÖŞÜ]/.test(sifre) || !/[a-zçğıöşü]/.test(sifre) || !/[0-9]/.test(sifre)) {
+                mesaj = "Şifre en az 1 büyük harf, 1 küçük harf ve 1 rakam içermelidir.";
+            } else if (kullaniciAdi && sifre.toLowerCase().includes(kullaniciAdi.toLowerCase())) {
+                mesaj = "Şifre kullanıcı adınızı veya öğrenci numaranızı içeremez.";
+            }
+
+            if (mesaj) {
+                hataKutusu.innerText = mesaj;
+                hataKutusu.classList.remove("d-none");
+                return false;
+            }
+            return true;
+        }
+    </script>
+}

@@ -1,0 +1,407 @@
+﻿@using System.Text.Json
+@using System.Text.RegularExpressions
+@model IEnumerable<cift_anadal_yandal.Models.IslemKayitlari>
+
+@{
+    ViewData["Title"] = "Değiştirilemez İşlem Kayıtları";
+    string seciliSiraNo = Context.Request.Query["siraNo"].ToString();
+    string seciliKullanici = Context.Request.Query["kullanici"].ToString();
+    string seciliTarih = Context.Request.Query["tarih"].ToString();
+}
+
+<style>
+    .log-tablo th {
+        font-weight: 600;
+        font-size: 0.84rem;
+        letter-spacing: 0.2px;
+        white-space: nowrap;
+    }
+
+    .log-alan-etiket {
+        color: #475569;
+        font-weight: 600;
+        font-size: 0.81rem;
+    }
+
+    .log-eski-deger {
+        background-color: #fef2f2;
+        color: #b91c1c;
+        border: 1px solid #fecaca;
+        border-radius: 5px;
+        padding: 1px 6px;
+        font-size: 0.8rem;
+        text-decoration: line-through;
+    }
+
+    .log-yeni-deger {
+        background-color: #f0fdf4;
+        color: #15803d;
+        border: 1px solid #bbf7d0;
+        border-radius: 5px;
+        padding: 1px 6px;
+        font-size: 0.8rem;
+        font-weight: 600;
+    }
+
+    .log-bilgi-satir {
+        font-size: 0.82rem;
+        line-height: 1.55;
+    }
+
+    .log-detay-ozet summary {
+        cursor: pointer;
+        user-select: none;
+        font-size: 0.77rem;
+        color: #64748b;
+    }
+
+        .log-detay-ozet summary:hover {
+            color: #0f172a;
+        }
+</style>
+
+<div class="container-fluid px-4 mt-4 mb-5">
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+        <div>
+            <h2 class="mb-1">İşlem Kayıtları</h2>
+        </div>
+        <div class="d-flex align-items-center gap-2">
+            <span class="badge bg-dark py-2 px-3">Salt Okunur / Silinemez (Son 100 Kayıt)</span>
+            <a asp-action="CsvIndir"
+               asp-route-siraNo="@seciliSiraNo"
+               asp-route-kullanici="@seciliKullanici"
+               asp-route-tarih="@seciliTarih"
+               class="btn btn-success btn-sm fw-bold px-3 py-2 shadow-sm">
+                CSV İndir (Excel)
+            </a>
+        </div>
+    </div>
+    <hr />
+
+    <!-- FİLTRELEME -->
+    <form method="get" class="row g-2 mb-4 p-3 bg-light border rounded-3 shadow-sm align-items-end">
+        <div class="col-md-3">
+            <label class="form-label small fw-bold text-secondary mb-1">Sıra No</label>
+            <input type="number" name="siraNo" value="@seciliSiraNo" min="1" class="form-control form-control-sm" placeholder="Örn: 12" />
+        </div>
+        <div class="col-md-3">
+            <label class="form-label small fw-bold text-secondary mb-1">İşlem Tarihi</label>
+            <input type="date" name="tarih" value="@seciliTarih" class="form-control form-control-sm" />
+        </div>
+        <div class="col-md-3">
+            <label class="form-label small fw-bold text-secondary mb-1">Kullanıcı Adı</label>
+            <input type="text" name="kullanici" value="@seciliKullanici" class="form-control form-control-sm" placeholder="Kullanıcı ara..." />
+        </div>
+        <div class="col-md-3 d-flex gap-2">
+            <button type="submit" class="btn btn-sm btn-primary fw-bold px-3">Filtrele</button>
+            <a asp-action="Index" class="btn btn-sm btn-outline-secondary px-3">Temizle</a>
+        </div>
+    </form>
+
+    @if (!Model.Any())
+    {
+        <div class="alert alert-info">Seçilen kriterlere uygun işlem kaydı bulunmamaktadır.</div>
+    }
+    else
+    {
+        <div class="table-responsive shadow-sm rounded-3 border bg-white">
+            <table class="table table-hover align-middle mb-0 log-tablo">
+                <thead class="table-dark">
+                    <tr>
+                        <th class="text-center" style="width: 85px;">Sıra No</th>
+                        <th style="width: 140px;">Tarih / Saat</th>
+                        <th style="width: 155px;">İşlemi Yapan</th>
+                        <th style="width: 165px;">İlgili Bölüm</th>
+                        <th style="width: 150px;">İşlem Türü</th>
+                        <th>Değişiklik ve İşlem Detayı</th>
+                        <th style="width: 240px;">Gerekçe / Açıklama</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var log in Model)
+                    {
+                        var eskiSozluk = JsonSozlugeCevir(log.EskiDeger);
+                        var yeniSozluk = JsonSozlugeCevir(log.YeniDeger);
+                        var degisenler = DegisenAlanlariBul(eskiSozluk, yeniSozluk);
+                        var islemBilgi = IslemRozetiGetir(log.IslemTuru);
+
+                        <tr>
+                            <td class="text-center fw-bold text-primary text-nowrap">#@log.LogId</td>
+
+                            <td class="text-nowrap">
+                                <div class="fw-semibold text-dark">@log.IslemTarihi.ToString("dd.MM.yyyy")</div>
+                                <small class="text-muted">@log.IslemTarihi.ToString("HH:mm:ss")</small>
+                            </td>
+
+                            <td>
+                                <div class="fw-bold text-dark">@log.KullaniciAdi</div>
+                                <span class="badge bg-light text-secondary border">@RolTurkce(log.KullaniciRolu)</span>
+                            </td>
+
+                            <td>
+                                <div class="fw-semibold text-dark">@TabloTurkce(log.TabloAdi)</div>
+                                <small class="text-muted">Kayıt No: #@log.KayitId</small>
+                            </td>
+
+                            <td>
+                                <span class="badge @islemBilgi.CssSinif px-2 py-1">@islemBilgi.Etiket</span>
+                            </td>
+
+                            <td style="min-width: 320px;">
+                                @if (eskiSozluk != null && yeniSozluk != null)
+                                {
+                                    if (degisenler.Any())
+                                    {
+                                        <div class="d-flex flex-column gap-1">
+                                            @foreach (var d in degisenler)
+                                            {
+                                                <div class="log-bilgi-satir">
+                                                    <span class="log-alan-etiket">@AlanTurkce(d.Anahtar):</span>
+                                                    <span class="log-eski-deger">@DegerTurkce(d.Eski)</span>
+                                                    <span class="mx-1 text-muted fw-bold">&rarr;</span>
+                                                    <span class="log-yeni-deger">@DegerTurkce(d.Yeni)</span>
+                                                </div>
+                                            }
+                                        </div>
+                                    }
+                                    else
+                                    {
+                                        <span class="text-muted small fst-italic">Kayıt mevcut değerleriyle yeniden kaydedildi.</span>
+                                    }
+
+                                    if (yeniSozluk.Count > degisenler.Count)
+                                    {
+                                        <details class="log-detay-ozet mt-1">
+                                            <summary>Tüm alanları göster (@yeniSozluk.Count alan)</summary>
+                                            <div class="mt-1 p-2 bg-light rounded border log-bilgi-satir">
+                                                @foreach (var kvp in yeniSozluk)
+                                                {
+                                                    <span class="d-inline-block me-3">
+                                                        <span class="log-alan-etiket">@AlanTurkce(kvp.Key):</span>
+                                                        <span>@DegerTurkce(kvp.Value)</span>
+                                                    </span>
+                                                }
+                                            </div>
+                                        </details>
+                                    }
+                                }
+                                else if (yeniSozluk != null && yeniSozluk.Any())
+                                {
+                                    <div class="log-bilgi-satir">
+                                        @foreach (var kvp in yeniSozluk)
+                                        {
+                                            <span class="d-inline-block me-3 mb-1">
+                                                <span class="log-alan-etiket">@AlanTurkce(kvp.Key):</span>
+                                                <span class="log-yeni-deger">@DegerTurkce(kvp.Value)</span>
+                                            </span>
+                                        }
+                                    </div>
+                                }
+                                else if (eskiSozluk != null && eskiSozluk.Any())
+                                {
+                                    <div class="log-bilgi-satir">
+                                        @foreach (var kvp in eskiSozluk)
+                                        {
+                                            <span class="d-inline-block me-3 mb-1">
+                                                <span class="log-alan-etiket">@AlanTurkce(kvp.Key):</span>
+                                                <span class="log-eski-deger">@DegerTurkce(kvp.Value)</span>
+                                            </span>
+                                        }
+                                    </div>
+                                }
+                                else
+                                {
+                                    var hamYeni = TurkceJsonCoz(log.YeniDeger);
+                                    var hamEski = TurkceJsonCoz(log.EskiDeger);
+                                    if (!string.IsNullOrWhiteSpace(hamYeni))
+                                    {
+                                        <span class="small text-success">@hamYeni</span>
+                                    }
+                                    else if (!string.IsNullOrWhiteSpace(hamEski))
+                                    {
+                                        <span class="small text-danger">@hamEski</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="text-muted small">-</span>
+                                    }
+                                }
+                            </td>
+
+                            <td>
+                                @if (!string.IsNullOrWhiteSpace(log.Gerekce))
+                                {
+                                    <span class="text-dark small">@log.Gerekce</span>
+                                }
+                                else
+                                {
+                                    <span class="text-muted small">-</span>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</div>
+
+@functions {
+    string TurkceJsonCoz(string? metin)
+    {
+        if (string.IsNullOrWhiteSpace(metin)) return "";
+        return Regex.Replace(
+            metin,
+            @"\\u([0-9A-Fa-f]{4})",
+            m => ((char)Convert.ToInt32(m.Groups[1].Value, 16)).ToString()
+        );
+    }
+
+    Dictionary<string, string>? JsonSozlugeCevir(string? hamJson)
+    {
+        if (string.IsNullOrWhiteSpace(hamJson)) return null;
+        string cozulmus = TurkceJsonCoz(hamJson).Trim();
+        if (!cozulmus.StartsWith("{")) return null;
+
+        try
+        {
+            using var doc = JsonDocument.Parse(cozulmus);
+            var sonuc = new Dictionary<string, string>();
+            foreach (var prop in doc.RootElement.EnumerateObject())
+            {
+                string deger = prop.Value.ValueKind switch
+                {
+                    JsonValueKind.Null => "null",
+                    JsonValueKind.True => "true",
+                    JsonValueKind.False => "false",
+                    JsonValueKind.String => prop.Value.GetString() ?? "",
+                    _ => prop.Value.GetRawText()
+                };
+                sonuc[prop.Name] = deger;
+            }
+            return sonuc;
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    List<(string Anahtar, string Eski, string Yeni)> DegisenAlanlariBul(
+        Dictionary<string, string>? eski,
+        Dictionary<string, string>? yeni)
+    {
+        var liste = new List<(string, string, string)>();
+        if (eski == null || yeni == null) return liste;
+
+        foreach (var kvp in yeni)
+        {
+            eski.TryGetValue(kvp.Key, out var eskiDeger);
+            if ((eskiDeger ?? "null") != (kvp.Value ?? "null"))
+            {
+                liste.Add((kvp.Key, eskiDeger ?? "null", kvp.Value ?? "null"));
+            }
+        }
+        return liste;
+    }
+
+    string TabloTurkce(string? tablo) => tablo switch
+    {
+        "Basvurular" => "Başvurular",
+        "Ogrenciler" => "Öğrenci Yönetimi",
+        "OgrenciDersSecimleri" => "Ders Seçimleri",
+        "ProgramKararlari" => "Program Kararları",
+        "Belgeler" => "Belgeler & Arşiv",
+        "BelgeTalepleri" => "Ek Belge Talepleri",
+        "DonemSonuTranskriptDonemleri" or "DonemTranskriptTalepleri" => "Dönem Sonu Transkript",
+        "Dersler" => "Ders Kataloğu",
+        "YonergeKuralSurumleri" => "Yönerge Kuralları",
+        "Mesajlar" => "Mesajlar",
+        _ => tablo ?? "-"
+    };
+
+    string RolTurkce(string? rol) => rol switch
+    {
+        "Koordinator" => "Koordinatör",
+        "Ogrenci" => "Öğrenci",
+        "BolumBaskani" => "Bölüm Başkanı",
+        _ => rol ?? "-"
+    };
+
+    (string Etiket, string CssSinif) IslemRozetiGetir(string? tur) => tur switch
+    {
+        "Ekleme" => ("Yeni Kayıt", "bg-success"),
+        "DersEkle" => ("Ders Ekleme", "bg-success"),
+        "CsvAktarim" => ("CSV Öğrenci Aktarımı", "bg-success"),
+        "GeriyeDonuk" => ("Geriye Dönük Kayıt", "bg-secondary"),
+        "YeniBasvuruAc" => ("Başvuru Hakkı Açıldı", "bg-success"),
+        "AktifeAl" => ("Aktife Alındı", "bg-success"),
+        "BelgeYukle" => ("Belge Yüklendi", "bg-success"),
+        "EkBelgeTalebi" => ("Ek Belge Talebi", "bg-info text-dark"),
+        "DonemTranskriptAc" => ("Transkript Dönemi Açıldı", "bg-info text-dark"),
+        "DonemSonuDegerlendirme" => ("Transkript Değerlendirme", "bg-primary"),
+        "DonemSonuTopluCsv" => ("Dönem Sonu Toplu CSV", "bg-primary"),
+        "Onay" or "Onaylandı ve Kilitli" => ("Onaylandı", "bg-primary"),
+        "Mezuniyet Onayı" => ("Mezuniyet Onayı", "bg-primary"),
+        "Yan Dal Sertifikası" => ("Yan Dal Sertifikası", "bg-primary"),
+        "Guncelleme" => ("Bilgi Güncelleme", "bg-warning text-dark"),
+        "AkademikDurum" => ("Not / Muafiyet", "bg-warning text-dark"),
+        "DersDegistir" => ("Ders Değişikliği", "bg-warning text-dark"),
+        "EvrakGuncelle" => ("Evrak Güncelleme", "bg-warning text-dark"),
+        "Duzeltme" or "Düzeltme İstendi" => ("Düzeltme İstendi", "bg-warning text-dark"),
+        "KuralSurum" => ("Yönerge Sürümü", "bg-info text-dark"),
+        "Ret" or "Reddedildi" => ("Reddedildi", "bg-danger"),
+        "Iptal" or "İptal Edildi" or "DersIptal" => ("İptal Edildi", "bg-danger"),
+        "Kayıt Silme" => ("Kayıt Silme", "bg-danger"),
+        "PasifeAl" => ("Pasife Alındı", "bg-danger"),
+        _ => (tur ?? "-", "bg-info text-dark")
+    };
+
+    string AlanTurkce(string anahtar) => anahtar switch
+    {
+        "OgrenciId" => "Öğrenci ID",
+        "OgrenciNo" => "Öğrenci No",
+        "Ad" => "Ad",
+        "Soyad" => "Soyad",
+        "GenelNotOrtalamasi" => "Ana Dal GANO",
+        "YandalGno" => "Yan Dal GNO",
+        "AnaBolumId" => "Ana Bölüm ID",
+        "BasvuruTuru" => "Program Türü",
+        "MevcutYariyil" => "Mevcut Yarıyıl",
+        "ProgramSuresiYil" => "Program Süresi (Yıl)",
+        "BasvuruAcikMi" => "Başvuru Hakkı",
+        "AktifMi" => "Aktif Durum",
+        "ProgramDurumu" => "Program Durumu",
+        "AyniYandaldanKaydiSilindiMi" => "Yan Dal Kayıt Silme Geçmişi",
+        "GnoAltinaDusmeSayisi" => "GNO Altına Düşme Sayısı",
+        "UstUsteDersAlmamaDonemSayisi" => "Üst Üste Ders Almama",
+        "Durum" => "Durum",
+        "KilitliMi" => "Kilit Durumu",
+        "Gerekce" => "Gerekçe",
+        "KuralSurumId" => "Yönerge Sürüm ID",
+        "KararTuru" => "Karar Türü",
+        "KararNo" => "Karar No",
+        "KararAnindakiGno" => "Karar Anı GNO",
+        "KararAnindakiTamamlananAkts" => "Tamamlanan AKTS",
+        "SecimId" => "Seçim ID",
+        "DersId" => "Ders ID",
+        "YuvaId" => "Protokol Yuva ID",
+        "DenemeNo" => "Deneme No",
+        "DonemAdi" or "Donem" => "Dönem",
+        "DersAlmaDurumu" => "Ders Alma Durumu",
+        "AkademikDurum" => "Akademik Durum",
+        "MuafiyetKanitNotu" => "Muafiyet Kanıtı",
+        "BelgeTuru" => "Belge Türü",
+        "EskiDosya" => "Önceki Dosya",
+        "YeniDosya" => "Yeni Dosya",
+        _ => anahtar
+    };
+
+    string DegerTurkce(string? deger) => deger switch
+    {
+        null or "" or "null" => "Boş",
+        "true" => "Evet",
+        "false" => "Hayır",
+        _ => deger
+    };
+}

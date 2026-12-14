@@ -1,0 +1,581 @@
+﻿@model IEnumerable<cift_anadal_yandal.Models.Dersler>
+
+@{
+    ViewData["Title"] = "Ders Seçimi";
+    bool basvuruOnayliMi = ViewBag.BasvuruOnayliMi ?? false;
+    bool dersKaydiAcikMi = ViewBag.DersKaydiAcikMi ?? false;
+    var aktifKayit = ViewBag.AktifKayit as cift_anadal_yandal.Models.DersKayitDonemleri;
+    var ogrenci = ViewBag.Ogrenci as cift_anadal_yandal.Models.Ogrenciler;
+    var ozet = ViewBag.DersOzet as cift_anadal_yandal.Models.OgrenciDersOzet;
+    var mevcutSecimler = ViewBag.MevcutSecimler as List<cift_anadal_yandal.Models.OgrenciDersSecimleri>
+                         ?? new List<cift_anadal_yandal.Models.OgrenciDersSecimleri>();
+
+    bool programAktifMi = string.IsNullOrWhiteSpace(ogrenci?.ProgramDurumu) || ogrenci.ProgramDurumu == "Aktif";
+
+    var bekleyenSecimler = mevcutSecimler
+        .Where(s => s.Durum == "Onay Bekliyor" || s.Durum == "Koordinatör Onayı Bekliyor")
+        .ToList();
+
+    var duzeltmeSecimler = mevcutSecimler
+        .Where(s => s.Durum == "Düzeltme İstendi" && !s.KilitliMi)
+        .ToList();
+
+    var aktifDevamEdenler = mevcutSecimler
+        .Where(s => s.Durum != "İptal Edildi" &&
+                    s.Durum != "Reddedildi" &&
+                    s.Durum != "Düzeltme İstendi" &&
+                    s.Durum != "Onay Bekliyor" &&
+                    s.Durum != "Koordinatör Onayı Bekliyor" &&
+                    s.AkademikDurum == "Devam Ediyor")
+        .ToList();
+
+    var tamamlananVeMuaf = mevcutSecimler
+        .Where(s => s.Durum != "İptal Edildi" &&
+                    s.Durum != "Reddedildi" &&
+                    (s.AkademikDurum == "Başarılı" || s.AkademikDurum == "Muaf"))
+        .ToList();
+
+    var gecmisDiger = mevcutSecimler
+        .Where(s => s.AkademikDurum == "Başarısız" ||
+                    s.Durum == "Reddedildi" ||
+                    s.Durum == "İptal Edildi" ||
+                    (s.Durum == "Düzeltme İstendi" && s.KilitliMi))
+        .ToList();
+
+    bool buOturumOnayliVarMi = aktifKayit != null && mevcutSecimler.Any(s =>
+        !s.GeriyeDonukMu &&
+        s.SecimTarihi.HasValue &&
+        s.SecimTarihi.Value >= aktifKayit.OlusturmaTarihi &&
+        (s.Durum == "Onaylandı ve Kilitli" || s.Durum == "Onaylandı"));
+
+    var sonSecim = aktifKayit != null
+        ? mevcutSecimler.FirstOrDefault(s => !s.GeriyeDonukMu && s.SecimTarihi.HasValue && s.SecimTarihi.Value >= aktifKayit.OlusturmaTarihi)
+        : mevcutSecimler.FirstOrDefault();
+
+    bool sonSecimReddedildi = !bekleyenSecimler.Any() && !duzeltmeSecimler.Any() && !buOturumOnayliVarMi &&
+                              sonSecim != null && sonSecim.Durum == "Reddedildi";
+
+    // Zaten Devam Ediyor, Başarılı veya Muaf olan dersler tekrar seçilemez
+    var secilemezDersIdler = mevcutSecimler
+        .Where(s => s.Durum != "İptal Edildi" &&
+                    s.Durum != "Reddedildi" &&
+                    s.Durum != "Düzeltme İstendi" &&
+                    (s.AkademikDurum == "Başarılı" || s.AkademikDurum == "Muaf" || s.AkademikDurum == "Devam Ediyor"))
+        .Select(s => s.DersId)
+        .ToHashSet();
+
+    var basarisizDersIdler = mevcutSecimler
+        .Where(s => s.AkademikDurum == "Başarısız" && !secilemezDersIdler.Contains(s.DersId))
+        .Select(s => s.DersId)
+        .ToHashSet();
+
+    var secilebilirDersler = Model
+        .Where(d => !secilemezDersIdler.Contains(d.DersId))
+        .ToList();
+
+    int hedefAkts = ozet?.HedefAkts ?? 0;
+    int bitenAkts = (ozet?.TamamlananAkts ?? 0) + (ozet?.MuafAkts ?? 0);
+    int ilerlemeYuzde = hedefAkts > 0 ? Math.Min(100, (int)Math.Round(bitenAkts * 100.0 / hedefAkts)) : 0;
+}
+
+<div class="container mt-4 mb-5">
+    <div>
+        <h2 class="mb-1">Çift Anadal / Yandal Ders Seçimi</h2>
+    </div>
+    <hr />
+
+    @if (!basvuruOnayliMi)
+    {
+        <div class="alert alert-warning py-4 text-center shadow-sm">
+            <h4 class="fw-bold text-dark mb-2">Ders Seçimi Henüz Aktif Değil!</h4>
+            <p class="mb-0 text-muted">
+                Ders seçimi yapabilmeniz için öncelikle ÇAP / Yandal başvurunuzun <strong>Koordinatör tarafından onaylanması</strong> gerekmektedir.
+            </p>
+        </div>
+    }
+    else
+    {
+        <!-- ÖĞRENCİ BİLGİ KARTI -->
+        <div class="card mb-4 bg-light border-0 shadow-sm">
+            <div class="card-body">
+                <div class="row g-2">
+                    <div class="col-md-3"><strong>Öğrenci No:</strong> @ogrenci?.OgrenciNo</div>
+                    <div class="col-md-3"><strong>Adı Soyadı:</strong> @ogrenci?.Ad @ogrenci?.Soyad</div>
+                    <div class="col-md-3"><strong>Anadal:</strong> @ogrenci?.AnaBolum?.BolumAdi</div>
+                    <div class="col-md-3">
+                        <strong>Program:</strong> <span class="badge bg-primary">@ogrenci?.BasvuruTuru</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- AKTS VE PROGRAM İLERLEME ÖZETİ -->
+        @if (ozet != null)
+        {
+            <div class="row g-2 mb-3 text-center">
+                <div class="col-6 col-md">
+                    <div class="border rounded bg-white p-2 shadow-sm">
+                        <div class="small text-muted">Hedef AKTS</div>
+                        <div class="fs-5 fw-bold text-dark">@ozet.HedefAkts</div>
+                    </div>
+                </div>
+                <div class="col-6 col-md">
+                    <div class="border rounded bg-white p-2 shadow-sm">
+                        <div class="small text-muted">Tamamlanan</div>
+                        <div class="fs-5 fw-bold text-success">@ozet.TamamlananAkts AKTS</div>
+                    </div>
+                </div>
+                <div class="col-6 col-md">
+                    <div class="border rounded bg-white p-2 shadow-sm">
+                        <div class="small text-muted">Muaf</div>
+                        <div class="fs-5 fw-bold text-info">@ozet.MuafAkts AKTS</div>
+                    </div>
+                </div>
+                <div class="col-6 col-md">
+                    <div class="border rounded bg-white p-2 shadow-sm">
+                        <div class="small text-muted">Devam Eden</div>
+                        <div class="fs-5 fw-bold text-primary">@ozet.DevamEdenAkts AKTS</div>
+                    </div>
+                </div>
+                <div class="col-6 col-md">
+                    <div class="border rounded bg-white p-2 shadow-sm">
+                        <div class="small text-muted">Kalan AKTS</div>
+                        <div class="fs-5 fw-bold text-danger">@ozet.KalanAkts AKTS</div>
+                    </div>
+                </div>
+            </div>
+
+            @if (hedefAkts > 0)
+            {
+                <div class="mb-4">
+                    <div class="d-flex justify-content-between small text-muted mb-1">
+                        <span>Program Tamamlanma Durumu</span>
+                        <span><strong>%@ilerlemeYuzde</strong> (@bitenAkts / @hedefAkts AKTS)</span>
+                    </div>
+                    <div class="progress" style="height: 10px;">
+                        <div class="progress-bar bg-success" role="progressbar" style="width: @(ilerlemeYuzde)%;"></div>
+                    </div>
+                </div>
+            }
+        }
+
+        @if (TempData["Hata"] != null)
+        {
+            <div class="alert alert-danger fw-bold">@TempData["Hata"]</div>
+        }
+        @if (TempData["Basari"] != null)
+        {
+            <div class="alert alert-success fw-bold">@TempData["Basari"]</div>
+        }
+
+        <!-- DERS KAYDI DURUM BANDI -->
+        @if (!programAktifMi)
+        {
+            <div class="alert alert-secondary shadow-sm mb-4">
+                <strong>Ders Kaydı Kapalı:</strong> Program durumunuz <strong>@ogrenci?.ProgramDurumu</strong> olduğu için yeni ders kaydı yapılamamaktadır.
+            </div>
+        }
+        else if (dersKaydiAcikMi && aktifKayit != null)
+        {
+            <div class="alert alert-success border-success shadow-sm mb-4">
+                <div class="fw-bold">Ders Kayıtları Açık</div>
+                @if (!string.IsNullOrWhiteSpace(aktifKayit.Aciklama))
+                {
+                    <div class="small mt-1 mb-0">@aktifKayit.Aciklama</div>
+                }
+            </div>
+        }
+        else
+        {
+            <div class="alert alert-secondary shadow-sm mb-4">
+                <div class="fw-bold mb-1">Ders Kayıtları Şu An Kapalıdır</div>
+                <div class="small mb-0">
+                    Koordinatör ders kayıtlarını açtığında buradan ders seçimi yapabilirsiniz. Mevcut ve geçmiş ders kayıtlarınızı aşağıdan inceleyebilirsiniz.
+                </div>
+            </div>
+        }
+
+        <!-- KOORDİNATÖR ONAYI BEKLEYEN DERSLER -->
+        @if (bekleyenSecimler.Any())
+        {
+            <div class="card border-warning shadow-sm mb-4">
+                <div class="card-header bg-warning text-dark d-flex justify-content-between align-items-center flex-wrap gap-2">
+                    <strong>Koordinatör Onayı Bekleyen Ders Seçiminiz</strong>
+                    <span class="badge bg-dark">
+                        @bekleyenSecimler.Count Ders | @bekleyenSecimler.Sum(x => x.Yuva?.GerekliAkts ?? x.Ders?.Akts ?? 0) AKTS
+                    </span>
+                </div>
+                <div class="card-body">
+                    <p class="small text-muted mb-2">
+                        Aşağıdaki dersler koordinatör incelemesindedir. Onaylandıktan sonra kesinleşecektir.
+                    </p>
+                    <div class="table-responsive">
+                        <table class="table table-sm table-bordered align-middle mb-0 bg-white">
+                            <thead class="table-light">
+                                <tr>
+                                    <th style="width: 110px;">Ders Kodu</th>
+                                    <th>Ders Adı</th>
+                                    <th style="width: 85px;" class="text-center">AKTS</th>
+                                    <th style="width: 140px;" class="text-center">Durum</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var s in bekleyenSecimler.OrderBy(x => x.Ders?.DersKodu))
+                                {
+                                    <tr>
+                                        <td class="fw-bold">@(string.IsNullOrEmpty(s.Ders?.DersKodu) ? "-" : s.Ders.DersKodu)</td>
+                                        <td>@s.Ders?.DersAdi</td>
+                                        <td class="text-center fw-bold">@(s.Yuva?.GerekliAkts ?? s.Ders?.Akts ?? 0)</td>
+                                        <td class="text-center"><span class="badge bg-warning text-dark">@s.Durum</span></td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        }
+
+        <!-- DEVAM EDEN ONAYLI DERSLER -->
+        @if (aktifDevamEdenler.Any())
+        {
+            <div class="card border-primary shadow-sm mb-4">
+                <div class="card-header bg-primary text-white d-flex justify-content-between align-items-center flex-wrap gap-2">
+                    <strong>Devam Eden (Onaylı) Derslerim</strong>
+                    <span class="badge bg-light text-dark">
+                        @aktifDevamEdenler.Count Ders | @aktifDevamEdenler.Sum(x => x.Yuva?.GerekliAkts ?? x.Ders?.Akts ?? 0) AKTS
+                    </span>
+                </div>
+                <div class="card-body p-0">
+                    <div class="table-responsive">
+                        <table class="table table-sm table-bordered align-middle mb-0 bg-white">
+                            <thead class="table-light">
+                                <tr>
+                                    <th style="width: 110px;">Ders Kodu</th>
+                                    <th>Ders Adı</th>
+                                    <th style="width: 85px;" class="text-center">AKTS</th>
+                                    <th style="width: 150px;" class="text-center">Onay / Akademik</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var s in aktifDevamEdenler.OrderByDescending(x => x.SecimTarihi).ThenBy(x => x.Ders?.DersKodu))
+                                {
+                                    <tr>
+                                        <td class="fw-bold">@(string.IsNullOrEmpty(s.Ders?.DersKodu) ? "-" : s.Ders.DersKodu)</td>
+                                        <td>
+                                            <div class="fw-semibold">@s.Ders?.DersAdi</div>
+                                            @if (!string.IsNullOrWhiteSpace(s.Ders?.Aciklama))
+                                            {
+                                                <div class="small text-muted">@s.Ders.Aciklama</div>
+                                            }
+                                        </td>
+                                        <td class="text-center fw-bold">@(s.Yuva?.GerekliAkts ?? s.Ders?.Akts ?? 0)</td>
+                                        <td class="text-center">
+                                            <span class="badge bg-success">@s.Durum</span>
+                                            <div><span class="badge bg-primary mt-1">@s.AkademikDurum</span></div>
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        }
+
+        <!-- DÜZELTME İSTENDİ / REDDEDİLDİ BİLDİRİMLERİ -->
+        @if (duzeltmeSecimler.Any())
+        {
+            <div class="alert alert-warning border-warning shadow-sm">
+                <div class="fw-bold mb-1">Koordinatör ders seçiminizde düzeltme istedi:</div>
+                <div>@(string.IsNullOrWhiteSpace(duzeltmeSecimler.First().Gerekce) ? "Lütfen ders seçiminizi düzenleyip yeniden gönderiniz." : duzeltmeSecimler.First().Gerekce)</div>
+            </div>
+        }
+        else if (sonSecimReddedildi)
+        {
+            <div class="alert alert-danger shadow-sm">
+                <div class="fw-bold mb-1">Son ders seçiminiz koordinatör tarafından reddedilmiştir.</div>
+                @if (!string.IsNullOrWhiteSpace(sonSecim?.Gerekce))
+                {
+                    <div><strong>Gerekçe:</strong> @sonSecim.Gerekce</div>
+                }
+                @if (dersKaydiAcikMi)
+                {
+                    <div class="small mt-1">Aşağıdan alacağınız dersleri yeniden seçip onaya gönderebilirsiniz.</div>
+                }
+            </div>
+        }
+
+        <!-- DERS SEÇİM FORMU (Ders kayıtları açıkken ve onay bekleyen/bu oturumda onaylanan kayıt yoksa görünür) -->
+        @if (dersKaydiAcikMi && aktifKayit != null && !bekleyenSecimler.Any())
+        {
+            if (buOturumOnayliVarMi)
+            {
+                <div class="alert alert-info shadow-sm mb-4">
+                    Bu ders kayıt sürecindeki ders seçiminiz onaylanıp kilitlenmiştir. Değişiklik gerekiyorsa koordinatörünüzle iletişime geçiniz.
+                </div>
+            }
+            else
+            {
+                <div class="card border-success shadow-sm mb-4">
+                    <div class="card-header bg-success text-white d-flex justify-content-between align-items-center flex-wrap gap-2">
+                        <strong>Ders Seçimi (Kalan Dersler)</strong>
+                        <span class="small">Alacağınız dersleri işaretleyip onaya gönderiniz</span>
+                    </div>
+                    <div class="card-body">
+                        @if (!secilebilirDersler.Any())
+                        {
+                            <div class="alert alert-success mb-0 fw-bold">
+                                Program kataloğundaki tüm dersler devam eden, tamamlanan veya muaf listesinde yer almaktadır.
+                            </div>
+                        }
+                        else
+                        {
+                            <form asp-action="Kaydet" method="post" id="donemDersForm" onsubmit="return dersSecimiKontrolEt()">
+                                @Html.AntiForgeryToken()
+
+                                <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3 p-3 bg-light border rounded">
+                                    <div class="btn-group btn-group-sm" role="group">
+                                        <button type="button" class="btn btn-outline-primary filtre-btn active" data-filtre="tumu" onclick="yariyilFiltrele('tumu', this)">Tümü (@secilebilirDersler.Count)</button>
+                                        <button type="button" class="btn btn-outline-primary filtre-btn" data-filtre="guz" onclick="yariyilFiltrele('guz', this)">Güz Dersleri (1,3,5,7)</button>
+                                        <button type="button" class="btn btn-outline-primary filtre-btn" data-filtre="bahar" onclick="yariyilFiltrele('bahar', this)">Bahar Dersleri (2,4,6,8)</button>
+                                    </div>
+                                    <button type="button" class="btn btn-sm btn-outline-secondary" onclick="secimiTemizle()">Seçimi Temizle</button>
+                                </div>
+
+                                <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+                                    <div class="small text-muted">
+                                        Kalan <strong>@secilebilirDersler.Count</strong> dersten alacağınız dersleri seçiniz.
+                                    </div>
+                                    <div class="fs-6 fw-bold text-primary">
+                                        Seçilen:
+                                        <span id="secilenDersSayisi" class="badge bg-secondary">0 Ders</span>
+                                        <span id="secilenDonemAkts" class="badge bg-primary">0 AKTS</span>
+                                    </div>
+                                </div>
+
+                                <div id="aktsUyari" class="alert alert-warning py-2 px-3 small fw-bold d-none">
+                                    30 AKTS üzerinde ders seçtiniz. Ana dal ders yükünüzü ve haftalık ders çakışmalarını kontrol ettiğinizden emin olunuz.
+                                </div>
+
+                                <div id="secimHataKutusu" class="alert alert-danger py-2 px-3 small fw-bold d-none"></div>
+
+                                <div class="table-responsive">
+                                    <table class="table table-bordered table-hover align-middle mb-0" id="secilebilirDersTablosu">
+                                        <thead class="table-dark">
+                                            <tr>
+                                                <th style="width: 60px;" class="text-center">Seç</th>
+                                                <th style="width: 120px;">Ders Kodu</th>
+                                                <th>Ders Adı</th>
+                                                <th style="width: 145px;" class="text-center">Yarıyıl / Dönem</th>
+                                                <th style="width: 85px;" class="text-center">AKTS</th>
+                                                <th>Muafiyet / Protokol Notu</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            @foreach (var ders in secilebilirDersler)
+                                            {
+                                                string donemTip = !ders.Yariyil.HasValue
+                                                    ? "genel"
+                                                    : (ders.Yariyil.Value % 2 == 1 ? "guz" : "bahar");
+
+                                                string yariyilEtiket = !ders.Yariyil.HasValue
+                                                    ? "Genel / Her Dönem"
+                                                    : $"{ders.Yariyil.Value}. Yarıyıl ({(ders.Yariyil.Value % 2 == 1 ? "Güz" : "Bahar")})";
+
+                                                bool tekrarMi = basarisizDersIdler.Contains(ders.DersId);
+
+                                                <tr class="ders-satir" data-donem-tip="@donemTip">
+                                                    <td class="text-center">
+                                                        <input type="checkbox"
+                                                               name="secilenDersIds"
+                                                               value="@ders.DersId"
+                                                               data-akts="@ders.Akts"
+                                                               class="form-check-input ders-checkbox"
+                                                               style="transform: scale(1.25); cursor: pointer;"
+                                                               onchange="aktsHesapla()" />
+                                                    </td>
+                                                    <td class="fw-bold">@(string.IsNullOrEmpty(ders.DersKodu) ? "-" : ders.DersKodu)</td>
+                                                    <td>
+                                                        <span class="fw-semibold">@ders.DersAdi</span>
+                                                        @if (tekrarMi)
+                                                        {
+                                                            <span class="badge bg-danger ms-1">Tekrar Alınacak</span>
+                                                        }
+                                                    </td>
+                                                    <td class="text-center">
+                                                        <span class="badge @(donemTip == "guz" ? "bg-info text-dark" : (donemTip == "bahar" ? "bg-warning text-dark" : "bg-secondary"))">
+                                                            @yariyilEtiket
+                                                        </span>
+                                                    </td>
+                                                    <td class="text-center fw-bold">@ders.Akts</td>
+                                                    <td class="small text-muted">@(string.IsNullOrWhiteSpace(ders.Aciklama) ? "-" : ders.Aciklama)</td>
+                                                </tr>
+                                            }
+                                        </tbody>
+                                    </table>
+                                </div>
+
+                                <div class="mt-4 text-end">
+                                    <button type="submit" class="btn btn-success btn-lg px-4 fw-bold">
+                                        Seçili Dersleri Onaya Gönder
+                                    </button>
+                                </div>
+                            </form>
+                        }
+                    </div>
+                </div>
+            }
+        }
+
+        <!-- TAMAMLANAN VE MUAF DERSLER -->
+        @if (tamamlananVeMuaf.Any())
+        {
+            <div class="card border-secondary shadow-sm mb-4">
+                <div class="card-header bg-light d-flex justify-content-between align-items-center">
+                    <strong>Tamamlanan ve Muaf Derslerim (@tamamlananVeMuaf.Count Ders)</strong>
+                    <span class="badge bg-success">
+                        @tamamlananVeMuaf.Sum(x => x.Yuva?.GerekliAkts ?? x.Ders?.Akts ?? 0) AKTS
+                    </span>
+                </div>
+                <div class="card-body p-0">
+                    <div class="table-responsive">
+                        <table class="table table-sm table-bordered align-middle mb-0 bg-white">
+                            <thead class="table-light">
+                                <tr>
+                                    <th style="width: 110px;">Ders Kodu</th>
+                                    <th>Ders Adı &amp; Muafiyet Notu</th>
+                                    <th style="width: 80px;" class="text-center">AKTS</th>
+                                    <th style="width: 120px;" class="text-center">Sonuç</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var s in tamamlananVeMuaf.OrderByDescending(x => x.SecimTarihi).ThenBy(x => x.Ders?.DersKodu))
+                                {
+                                    <tr>
+                                        <td class="fw-bold">@(string.IsNullOrEmpty(s.Ders?.DersKodu) ? "-" : s.Ders.DersKodu)</td>
+                                        <td>
+                                            <div class="fw-semibold">@s.Ders?.DersAdi</div>
+                                            @if (!string.IsNullOrWhiteSpace(s.MuafiyetKanitNotu))
+                                            {
+                                                <div class="small text-info fw-semibold">Muafiyet: @s.MuafiyetKanitNotu</div>
+                                            }
+                                        </td>
+                                        <td class="text-center fw-bold">@(s.Yuva?.GerekliAkts ?? s.Ders?.Akts ?? 0)</td>
+                                        <td class="text-center">
+                                            <span class="badge @(s.AkademikDurum == "Muaf" ? "bg-info text-dark" : "bg-success")">
+                                                @s.AkademikDurum
+                                            </span>
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        }
+
+        <!-- GEÇMİŞ BAŞARISIZ / İPTAL / REDDEDİLEN KAYITLAR -->
+        @if (gecmisDiger.Any())
+        {
+            <div class="card border-secondary shadow-sm">
+                <div class="card-header bg-light text-muted fw-bold">
+                    Önceki Denemeler / İptal ve Reddedilen Kayıtlar (@gecmisDiger.Count)
+                </div>
+                <div class="card-body p-0">
+                    <div class="table-responsive">
+                        <table class="table table-sm table-bordered align-middle mb-0 bg-white">
+                            <thead class="table-light">
+                                <tr>
+                                    <th style="width: 110px;">Ders Kodu</th>
+                                    <th>Ders Adı &amp; Gerekçe</th>
+                                    <th style="width: 110px;">Deneme</th>
+                                    <th style="width: 140px;" class="text-center">Durum</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var s in gecmisDiger.OrderByDescending(x => x.SecimTarihi))
+                                {
+                                    <tr class="table-secondary text-muted">
+                                        <td class="fw-bold">@(string.IsNullOrEmpty(s.Ders?.DersKodu) ? "-" : s.Ders.DersKodu)</td>
+                                        <td>
+                                            <div>@s.Ders?.DersAdi</div>
+                                            @if (!string.IsNullOrWhiteSpace(s.Gerekce))
+                                            {
+                                                <div class="small text-danger">Gerekçe: @s.Gerekce</div>
+                                            }
+                                        </td>
+                                        <td class="small">@(s.DenemeNo). Deneme</td>
+                                        <td class="text-center">
+                                            <span class="badge @(s.AkademikDurum == "Başarısız" ? "bg-danger" : "bg-secondary")">
+                                                @(s.AkademikDurum == "Başarısız" ? "Başarısız" : s.Durum)
+                                            </span>
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        }
+    }
+</div>
+
+@section Scripts {
+    <script>
+        function aktsHesapla() {
+            var checkboxes = document.querySelectorAll('.ders-checkbox:checked');
+            var toplam = 0;
+            checkboxes.forEach(function (cb) {
+                toplam += parseInt(cb.getAttribute('data-akts')) || 0;
+            });
+
+            var dersBadge = document.getElementById('secilenDersSayisi');
+            var aktsBadge = document.getElementById('secilenDonemAkts');
+            var uyari = document.getElementById('aktsUyari');
+            var hataKutusu = document.getElementById('secimHataKutusu');
+
+            if (dersBadge) dersBadge.innerText = checkboxes.length + ' Ders';
+            if (aktsBadge) aktsBadge.innerText = toplam + ' AKTS';
+            if (uyari) uyari.classList.toggle('d-none', toplam <= 30);
+            if (hataKutusu && checkboxes.length > 0) hataKutusu.classList.add('d-none');
+        }
+
+        function secimiTemizle() {
+            document.querySelectorAll('.ders-checkbox').forEach(function (cb) {
+                cb.checked = false;
+            });
+            aktsHesapla();
+        }
+
+        function yariyilFiltrele(tip, aktifBtn) {
+            document.querySelectorAll('.filtre-btn').forEach(function (b) {
+                b.classList.remove('active');
+            });
+            if (aktifBtn) aktifBtn.classList.add('active');
+
+            document.querySelectorAll('#secilebilirDersTablosu tbody tr.ders-satir').forEach(function (tr) {
+                var satirTip = tr.getAttribute('data-donem-tip');
+                var goster = (tip === 'tumu') || (satirTip === tip) || (satirTip === 'genel');
+                tr.style.display = goster ? '' : 'none';
+            });
+        }
+
+        function dersSecimiKontrolEt() {
+            var seciliSayisi = document.querySelectorAll('.ders-checkbox:checked').length;
+            var hataKutusu = document.getElementById('secimHataKutusu');
+
+            if (seciliSayisi === 0) {
+                if (hataKutusu) {
+                    hataKutusu.innerText = 'Lütfen en az bir ders seçiniz.';
+                    hataKutusu.classList.remove('d-none');
+                    hataKutusu.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                }
+                return false;
+            }
+            return true;
+        }
+    </script>
+}

@@ -1,0 +1,154 @@
+﻿@model cift_anadal_yandal.Models.Ogrenciler
+
+@{
+    ViewData["Title"] = "FORM02 - Protokol Ders Takip ve AKTS Formu";
+    var secimler = ViewBag.Secimler as List<cift_anadal_yandal.Models.OgrenciDersSecimleri>
+                   ?? new List<cift_anadal_yandal.Models.OgrenciDersSecimleri>();
+    int toplamAkts = secimler.Sum(s => s.Yuva?.GerekliAkts ?? s.Ders?.Akts ?? 0);
+    int tamamlananAkts = secimler.Where(s => s.AkademikDurum == "Başarılı" || s.AkademikDurum == "Muaf")
+                                 .Sum(s => s.Yuva?.GerekliAkts ?? s.Ders?.Akts ?? 0);
+}
+
+<style>
+    .resmi-form {
+        max-width: 950px;
+        margin: 20px auto;
+        background: #fff;
+        padding: 32px;
+        border: 1px solid #cbd5e1;
+    }
+
+    .imza-kutusu {
+        min-height: 85px;
+        border-top: 1px dashed #64748b;
+        padding-top: 8px;
+    }
+
+    @@media print {
+        header, footer, nav, .navbar, .no-print {
+            display: none !important;
+        }
+
+        .resmi-form {
+            border: none;
+            margin: 0;
+            padding: 0;
+            max-width: 100%;
+        }
+
+        body {
+            background: #fff !important;
+        }
+    }
+</style>
+
+<div class="container">
+    <div class="d-flex justify-content-between align-items-center mt-3 no-print" style="max-width: 950px; margin: 0 auto;">
+        <a asp-action="Index" class="btn btn-sm btn-secondary">Kararlar Ekranına Dön</a>
+        <button type="button" onclick="window.print()" class="btn btn-sm btn-primary fw-bold">Yazdır / PDF Olarak Kaydet</button>
+    </div>
+
+    <div class="resmi-form">
+        <div class="d-flex justify-content-between align-items-start border-bottom pb-3 mb-3">
+            <div>
+                <div class="fw-bold fs-5">T.C. SELÇUK ÜNİVERSİTESİ</div>
+                <div class="fw-bold">MÜHENDİSLİK FAKÜLTESİ — BİLGİSAYAR MÜHENDİSLİĞİ BÖLÜMÜ</div>
+                <div class="text-muted small">@Model.BasvuruTuru Kabul, Protokol Ders Listesi ve AKTS Takip Formu</div>
+            </div>
+            <div class="text-end">
+                <span class="badge bg-dark fs-6">FORM-02</span>
+                <div class="small text-muted mt-1">Çıktı Tarihi: @DateTime.UtcNow.AddHours(3).ToString("dd.MM.yyyy")</div>
+            </div>
+        </div>
+
+        <table class="table table-sm table-bordered mb-3">
+            <tbody>
+                <tr>
+                    <th style="width: 22%;">Öğrenci No</th>
+                    <td style="width: 28%;">@Model.OgrenciNo</td>
+                    <th style="width: 22%;">Program Türü</th>
+                    <td class="fw-bold">@Model.BasvuruTuru</td>
+                </tr>
+                <tr>
+                    <th>Adı Soyadı</th>
+                    <td>@Model.Ad @Model.Soyad</td>
+                    <th>Ana Dal Bölümü</th>
+                    <td>@Model.AnaBolum?.BolumAdi</td>
+                </tr>
+                <tr>
+                    <th>Program Durumu</th>
+                    <td class="fw-bold">@Model.ProgramDurumu</td>
+                    <th>Toplam / Tamamlanan AKTS</th>
+                    <td class="fw-bold">@toplamAkts AKTS / @tamamlananAkts AKTS</td>
+                </tr>
+            </tbody>
+        </table>
+
+        <h6 class="fw-bold bg-light p-2 border">Protokol Dersleri ve Akademik Takip Listesi</h6>
+        <table class="table table-sm table-bordered align-middle mb-4" style="font-size: 0.88rem;">
+            <thead class="table-light">
+                <tr>
+                    <th class="text-center" style="width: 45px;">#</th>
+                    <th style="width: 90px;">Ders Kodu</th>
+                    <th>Ders Adı / Protokol Yuvası</th>
+                    <th class="text-center" style="width: 60px;">AKTS</th>
+                    <th style="width: 115px;">Dönem / Deneme</th>
+                    <th style="width: 115px;">Akademik Durum</th>
+                    <th>Muafiyet / Açıklama</th>
+                </tr>
+            </thead>
+            <tbody>
+                @{
+                    int sira = 1;
+                }
+                @foreach (var s in secimler)
+                {
+                    <tr>
+                        <td class="text-center">@(sira++)</td>
+                        <td class="fw-bold">@s.Ders?.DersKodu</td>
+                        <td>
+                            <div>@s.Ders?.DersAdi</div>
+                            @if (s.Yuva != null)
+                            {
+                                <div class="text-muted small">Yuva: @s.Yuva.YuvaBasligi</div>
+                            }
+                        </td>
+                        <td class="text-center fw-bold">@(s.Yuva?.GerekliAkts ?? s.Ders?.Akts ?? 0)</td>
+                        <td class="small">@s.DonemAdi (@s.DenemeNo. Deneme)</td>
+                        <td class="fw-bold">@s.AkademikDurum</td>
+                        <td class="small">@(!string.IsNullOrWhiteSpace(s.MuafiyetKanitNotu) ? s.MuafiyetKanitNotu : (s.Gerekce ?? "-"))</td>
+                    </tr>
+                }
+            </tbody>
+            <tfoot>
+                <tr class="table-light fw-bold">
+                    <td colspan="3" class="text-end">TOPLAM PLANLANAN / TAMAMLANAN (BAŞARILI + MUAF) AKTS:</td>
+                    <td class="text-center">@toplamAkts</td>
+                    <td colspan="3">Tamamlanan: @tamamlananAkts AKTS</td>
+                </tr>
+            </tfoot>
+        </table>
+
+        <div class="row text-center mt-5 pt-3 small">
+            <div class="col-4">
+                <div class="imza-kutusu">
+                    <div class="fw-bold">Öğrenci</div>
+                    <div>@Model.Ad @Model.Soyad</div>
+                    <div class="text-muted mt-3">İmza / Tarih</div>
+                </div>
+            </div>
+            <div class="col-4">
+                <div class="imza-kutusu">
+                    <div class="fw-bold">ÇAP / Yan Dal Koordinatörü</div>
+                    <div class="text-muted mt-4">İmza / Tarih</div>
+                </div>
+            </div>
+            <div class="col-4">
+                <div class="imza-kutusu">
+                    <div class="fw-bold">Bölüm Başkanı</div>
+                    <div class="text-muted mt-4">İmza / Mühür</div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

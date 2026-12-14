@@ -1,0 +1,240 @@
+﻿@{
+    Layout = null;
+    ViewData["Title"] = "Sisteme Giriş - Selçuk Üniversitesi";
+}
+
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@ViewData["Title"]</title>
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <style>
+            html, body {
+                height: 100%;
+                margin: 0;
+                background-color: #f4f6f9;
+                font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+            }
+
+            .login-sayfa {
+                min-height: 100vh;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                padding: 24px 16px;
+            }
+
+            .login-kart {
+                width: 100%;
+                max-width: 500px;
+                background-color: #ffffff;
+                border-radius: 10px;
+                box-shadow: 0 8px 30px rgba(0, 0, 0, 0.08);
+                padding: 42px 42px 48px 42px;
+            }
+
+            .login-ust-baslik {
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                gap: 14px;
+                margin-bottom: 28px;
+            }
+
+            .login-arma {
+                height: 84px;
+                width: auto;
+                object-fit: contain;
+                flex-shrink: 0;
+            }
+
+            .login-okul-yazi {
+                font-family: Georgia, "Times New Roman", Times, serif;
+                font-weight: 700;
+                color: #111827;
+                text-align: center;
+                line-height: 1.25;
+                letter-spacing: 0.2px;
+            }
+
+                .login-okul-yazi .uni-adi {
+                    font-size: 1.06rem;
+                    display: block;
+                }
+
+                .login-okul-yazi .sistem-adi {
+                    font-size: 0.94rem;
+                    display: block;
+                }
+
+            .login-kep-ikon {
+                width: 62px;
+                height: auto;
+                flex-shrink: 0;
+                align-self: flex-end;
+            }
+
+            .rol-secici .btn {
+                font-size: 0.9rem;
+                font-weight: 500;
+                padding: 9px 10px;
+                border-color: #cbd5e1;
+                color: #374151;
+                background-color: #f8fafc;
+            }
+
+            .rol-secici .btn-check:checked + .btn {
+                background-color: #144ca4;
+                border-color: #144ca4;
+                color: #ffffff;
+            }
+
+            .rol-secici .btn:hover {
+                border-color: #144ca4;
+            }
+
+            .login-input {
+                height: 46px;
+                border: 1px solid #9ca3af;
+                border-radius: 8px;
+                padding: 10px 14px;
+                font-size: 0.96rem;
+                color: #1f2937;
+                box-shadow: none;
+            }
+
+                .login-input::placeholder {
+                    color: #6b7280;
+                }
+
+                .login-input:focus {
+                    border-color: #144ca4;
+                    box-shadow: 0 0 0 0.2rem rgba(20, 76, 164, 0.16);
+                }
+
+            .login-buton {
+                height: 46px;
+                background-color: #144ca4;
+                border: none;
+                border-radius: 8px;
+                color: #ffffff;
+                font-size: 1rem;
+                font-weight: 500;
+                transition: background-color 0.18s ease;
+            }
+
+                .login-buton:hover,
+                .login-buton:focus {
+                    background-color: #0f3d85;
+                    color: #ffffff;
+                }
+
+            @@media (max-width: 520px) {
+                .login-kart {
+                    padding: 30px 20px 36px 20px;
+                }
+
+                .login-arma {
+                    height: 66px;
+                }
+
+                .login-kep-ikon {
+                    display: none;
+                }
+            }
+    </style>
+</head>
+<body>
+    <div class="login-sayfa">
+        <div class="login-kart">
+
+            <!-- OKUL ARMASI VE BAŞLIK -->
+            <div class="login-ust-baslik">
+                <img src="~/images/selcuk-arma.png" alt="Selçuk Üniversitesi Arması" class="login-arma" />
+
+                <div class="login-okul-yazi">
+                    <span class="uni-adi">SELÇUK ÜNİVERSİTESİ</span>
+                    <span class="sistem-adi">ÇİFT ANADAL / YANDAL</span>
+                    <span class="sistem-adi">BAŞVURU SİSTEMİ</span>
+                </div>
+
+                <svg class="login-kep-ikon" viewBox="0 0 90 62" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                    <polygon points="45,6 84,24 45,42 6,24" fill="#1f2937" />
+                    <path d="M18,30 L18,45 C18,45 31,54 45,54 C59,54 72,45 72,45 L72,30" stroke="#1f2937" stroke-width="2.6" fill="#ffffff" />
+                    <line x1="80" y1="26" x2="80" y2="51" stroke="#1f2937" stroke-width="2.2" />
+                    <polygon points="80,50 75,58 85,58" stroke="#1f2937" stroke-width="1.8" fill="#ffffff" />
+                    <rect x="6" y="34" width="8" height="23" rx="2" fill="#f5b800" />
+                    <polygon points="6,34 10,27 14,34" fill="#f5b800" />
+                </svg>
+            </div>
+
+            @if (ViewBag.Hata != null)
+            {
+                <div class="alert alert-danger py-2 px-3 small fw-bold text-center mb-3" role="alert">
+                    @ViewBag.Hata
+                </div>
+            }
+
+            <form asp-action="Login" method="post">
+
+                <!-- ROL SEÇİM BUTONLARI -->
+                <div class="btn-group w-100 mb-3 rol-secici" role="group" aria-label="Yetki Türü Seçimi">
+                    <input type="radio" class="btn-check" name="rol" id="rolOgrenci" value="Ogrenci" checked onchange="etiketDegistir()">
+                    <label class="btn" for="rolOgrenci">Öğrenci</label>
+
+                    <input type="radio" class="btn-check" name="rol" id="rolKoordinator" value="Koordinator" onchange="etiketDegistir()">
+                    <label class="btn" for="rolKoordinator">Koordinatör</label>
+
+                    <input type="radio" class="btn-check" name="rol" id="rolBolumBaskani" value="BolumBaskani" onchange="etiketDegistir()">
+                    <label class="btn" for="rolBolumBaskani">Bölüm Bşk.</label>
+                </div>
+
+                <!-- GİRİŞ BİLGİLERİ -->
+                <div class="mb-3">
+                    <input type="text"
+                           id="kullaniciInput"
+                           name="kullaniciAdi"
+                           maxlength="50"
+                           class="form-control login-input"
+                           placeholder="Öğrenci Numarası"
+                           aria-label="Öğrenci Numarası"
+                           autocomplete="username"
+                           required
+                           autofocus />
+                </div>
+
+                <div class="mb-3">
+                    <input type="password"
+                           name="sifre"
+                           maxlength="64"
+                           class="form-control login-input"
+                           placeholder="Şifre"
+                           aria-label="Şifre"
+                           autocomplete="current-password"
+                           required />
+                </div>
+
+                <button type="submit" class="btn login-buton w-100 mt-1">Giriş yap</button>
+            </form>
+
+        </div>
+    </div>
+
+    <script>
+            function etiketDegistir() {
+                var ogrenciSecili = document.getElementById("rolOgrenci").checked;
+                var input = document.getElementById("kullaniciInput");
+
+                if (ogrenciSecili) {
+                    input.placeholder = "Öğrenci Numarası";
+                    input.setAttribute("aria-label", "Öğrenci Numarası");
+                } else {
+                    input.placeholder = "Kullanıcı Adı";
+                    input.setAttribute("aria-label", "Kullanıcı Adı");
+                }
+            }
+    </script>
+</body>
+</html>

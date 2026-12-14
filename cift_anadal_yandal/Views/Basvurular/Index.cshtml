@@ -1,0 +1,222 @@
+@model IEnumerable<cift_anadal_yandal.Models.Basvurular>
+
+@{
+    ViewData["Title"] = "Başvuru Listesi";
+    bool basvuruAcikMi = ViewBag.BasvuruAcikMi as bool? ?? false;
+}
+
+<div class="container mt-4 mb-5">
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+        <h2 class="mb-0">@(User.IsInRole("Ogrenci") ? "Başvurularım" : "Başvuru Listesi")</h2>
+
+        @if (User.IsInRole("Ogrenci") && basvuruAcikMi)
+        {
+            <a asp-action="Create" class="btn btn-primary fw-bold">+ Yeni Başvuru Yap</a>
+        }
+        else if (User.IsInRole("Koordinator") || User.IsInRole("BolumBaskani"))
+        {
+            <div class="d-flex gap-2 align-items-center">
+                <input type="text"
+                       id="basvuruOgrenciNoAra"
+                       class="form-control form-control-sm"
+                       style="min-width: 240px;"
+                       inputmode="numeric"
+                       placeholder="Öğrenci numarası ile ara..."
+                       oninput="basvuruFiltrele()" />
+                <button type="button"
+                        id="basvuruTemizleBtn"
+                        class="btn btn-sm btn-outline-secondary text-nowrap d-none"
+                        onclick="basvuruAramaTemizle()">
+                    Temizle
+                </button>
+            </div>
+        }
+    </div>
+
+    @if (TempData["Hata"] != null)
+    {
+        <div class="alert alert-danger fw-bold">@TempData["Hata"]</div>
+    }
+    @if (TempData["Basari"] != null)
+    {
+        <div class="alert alert-success fw-bold">@TempData["Basari"]</div>
+    }
+    @if (TempData["BilgiMesaji"] != null)
+    {
+        <div class="alert alert-info fw-bold">@TempData["BilgiMesaji"]</div>
+    }
+
+    @if (!Model.Any())
+    {
+        <div class="alert alert-info">Henüz kayıtlı başvuru bulunmamaktadır.</div>
+    }
+    else
+    {
+        <div id="basvuruAramaBos" class="alert alert-warning d-none">
+            Girilen öğrenci numarasına ait başvuru bulunamadı.
+        </div>
+
+        <div class="table-responsive shadow-sm">
+            <table class="table table-bordered table-hover align-middle mb-0 bg-white" id="basvuruTablosu">
+                <thead class="table-dark">
+                    <tr>
+                        <th>Öğrenci No</th>
+                        <th>Ad Soyad</th>
+                        <th>Ana Bölüm</th>
+                        <th>Başvuru Türü</th>
+                        <th>GNO</th>
+                        <th>Başvuru Tarihi</th>
+                        <th>Durum</th>
+                        <th>İşlemler</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var item in Model)
+                    {
+                        bool islemAcik = !item.KilitliMi && (item.Durum == "Onay Bekliyor" || item.Durum == "Beklemede");
+                        string durumRenk = item.Durum switch
+                        {
+                            "Onay Bekliyor" or "Beklemede" => "bg-warning text-dark",
+                            "Kabul Edildi" or "Onaylandı" or "Onaylandı ve Kilitli" => "bg-success",
+                            "Düzeltme İstendi" => "bg-info text-dark",
+                            "Reddedildi" or "İptal Edildi" => "bg-danger",
+                            _ => "bg-secondary"
+                        };
+
+                        <tr data-ogrenci-no="@item.Ogrenci?.OgrenciNo">
+                            <td>@item.Ogrenci?.OgrenciNo</td>
+                            <td>@item.Ogrenci?.Ad @item.Ogrenci?.Soyad</td>
+                            <td>@item.Ogrenci?.AnaBolum?.BolumAdi</td>
+                            <td class="fw-bold">
+                                @item.BasvuruTuru
+                                @if (item.GeriyeDonukMu)
+                                {
+                                    <span class="badge bg-secondary ms-1">Geriye Dönük</span>
+                                }
+                            </td>
+                            <td>@item.Ogrenci?.GenelNotOrtalamasi</td>
+                            <td>@item.BasvuruTarihi?.ToString("dd.MM.yyyy HH:mm")</td>
+                            <td>
+                                <span class="badge @durumRenk">@item.Durum</span>
+                                @if (!string.IsNullOrWhiteSpace(item.Gerekce))
+                                {
+                                    <div class="small text-muted mt-1" title="@item.Gerekce">
+                                        Gerekçe: @(item.Gerekce.Length > 35 ? item.Gerekce.Substring(0, 35) + "..." : item.Gerekce)
+                                    </div>
+                                }
+                            </td>
+                            <td class="text-nowrap">
+                                <a asp-action="Details" asp-route-id="@item.BasvuruId" class="btn btn-sm btn-info text-white fw-bold">İncele</a>
+
+                                @if (User.IsInRole("Koordinator"))
+                                {
+                                    if (islemAcik)
+                                    {
+                                        <button type="button" class="btn btn-sm btn-success fw-bold"
+                                                onclick="onayKutusuAc('@Url.Action("Onayla", "Basvurular", new { id = item.BasvuruId })', 'Başvuruyu Onayla ve Kilitle', 'Başvuru onaylandıktan sonra kilitlenecektir.', false, 'btn-success', 'Onayla ve Kilitle')">
+                                            Kabul Et
+                                        </button>
+                                        <button type="button" class="btn btn-sm btn-warning fw-bold"
+                                                onclick="onayKutusuAc('@Url.Action("DuzeltmeIste", "Basvurular", new { id = item.BasvuruId })', 'Düzeltme İste', 'Öğrenciye düzeltme gerekçesi bildirilecek ve yeni başvuru hakkı açılacaktır.', true, 'btn-warning', 'Düzeltme İste')">
+                                            Düzeltme
+                                        </button>
+                                        <button type="button" class="btn btn-sm btn-danger fw-bold"
+                                                onclick="onayKutusuAc('@Url.Action("Reddet", "Basvurular", new { id = item.BasvuruId })', 'Başvuruyu Reddet', 'Reddedilen başvuru kilitlenir ve işlem kaydına işlenir.', true, 'btn-danger', 'Reddet')">
+                                            Reddet
+                                        </button>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge bg-secondary ms-1">Sonuçlandı (Kilitli)</span>
+                                    }
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</div>
+
+<!-- GEREKÇELİ ONAY / RET / DÜZELTME PENCERESİ -->
+<div class="modal fade" id="onayModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <form id="onayForm" method="post">
+                @Html.AntiForgeryToken()
+                <div class="modal-header bg-warning">
+                    <h5 class="modal-title fw-bold text-dark" id="onayModalBaslik">İşlem Onayı</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Kapat"></button>
+                </div>
+                <div class="modal-body py-3">
+                    <p class="fw-bold mb-2" id="onayModalAciklama">Bu işlemi onaylıyor musunuz?</p>
+                    <div class="mt-3">
+                        <label for="onayGerekce" class="form-label small fw-bold" id="onayGerekceEtiket">Gerekçe</label>
+                        <textarea name="gerekce" id="onayGerekce" class="form-control" rows="3" placeholder="İşlem gerekçesini yazınız..."></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer justify-content-center">
+                    <button type="button" class="btn btn-secondary px-4" data-bs-dismiss="modal">Vazgeç</button>
+                    <button type="submit" id="onayGonderBtn" class="btn btn-primary px-4 fw-bold">Evet</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        function basvuruFiltrele() {
+            var input = document.getElementById("basvuruOgrenciNoAra");
+            var temizleBtn = document.getElementById("basvuruTemizleBtn");
+            var bosUyari = document.getElementById("basvuruAramaBos");
+            if (!input) return;
+
+            var aranan = input.value.trim().toLowerCase();
+            if (temizleBtn) temizleBtn.classList.toggle("d-none", aranan === "");
+
+            var satirlar = document.querySelectorAll("#basvuruTablosu tbody tr");
+            var gorunen = 0;
+
+            satirlar.forEach(function (tr) {
+                var no = (tr.getAttribute("data-ogrenci-no") || "").toLowerCase();
+                var eslesti = !aranan || no.includes(aranan);
+                tr.style.display = eslesti ? "" : "none";
+                if (eslesti) gorunen++;
+            });
+
+            if (bosUyari) {
+                bosUyari.classList.toggle("d-none", gorunen > 0);
+            }
+        }
+
+        function basvuruAramaTemizle() {
+            var input = document.getElementById("basvuruOgrenciNoAra");
+            if (input) {
+                input.value = "";
+                basvuruFiltrele();
+                input.focus();
+            }
+        }
+
+        function onayKutusuAc(hedefUrl, baslik, aciklama, gerekceZorunlu, btnSinif, btnYazi) {
+            document.getElementById("onayForm").setAttribute("action", hedefUrl);
+            document.getElementById("onayModalBaslik").innerText = baslik;
+            document.getElementById("onayModalAciklama").innerText = aciklama;
+
+            var gerekceInput = document.getElementById("onayGerekce");
+            var gerekceEtiket = document.getElementById("onayGerekceEtiket");
+            gerekceInput.value = "";
+            gerekceInput.required = gerekceZorunlu;
+            gerekceEtiket.innerText = gerekceZorunlu ? "Gerekçe (Zorunlu) *" : "Gerekçe / Not (İsteğe bağlı)";
+
+            var gonderBtn = document.getElementById("onayGonderBtn");
+            gonderBtn.className = "btn px-4 fw-bold " + btnSinif;
+            gonderBtn.innerText = btnYazi;
+
+            var myModal = new bootstrap.Modal(document.getElementById('onayModal'));
+            myModal.show();
+        }
+    </script>
+}

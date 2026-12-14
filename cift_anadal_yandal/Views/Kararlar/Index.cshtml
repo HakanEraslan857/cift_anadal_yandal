@@ -1,0 +1,267 @@
+﻿@model IEnumerable<cift_anadal_yandal.Models.OgrenciKararUyariOzet>
+
+@{
+    ViewData["Title"] = "Kararlar, Sistem Uyarıları ve Form Çıktıları";
+}
+
+<div class="container-fluid px-4 mt-4 mb-5">
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+        <div>
+            <h2 class="mb-0">Kararlar, Sistem Uyarıları ve Resmi Form Çıktıları</h2>
+        </div>
+        <div class="d-flex gap-2 align-items-center flex-wrap">
+            <input type="text"
+                   id="kararOgrenciNoAra"
+                   class="form-control form-control-sm"
+                   style="min-width: 220px;"
+                   inputmode="numeric"
+                   placeholder="Öğrenci numarası ile ara..."
+                   oninput="kararFiltrele()" />
+            <button type="button"
+                    id="kararTemizleBtn"
+                    class="btn btn-sm btn-outline-secondary text-nowrap d-none"
+                    onclick="kararAramaTemizle()">
+                Temizle
+            </button>
+        </div>
+    </div>
+    <hr />
+
+    @if (TempData["Hata"] != null)
+    {
+        <div class="alert alert-danger fw-bold">@TempData["Hata"]</div>
+    }
+    @if (TempData["Basari"] != null)
+    {
+        <div class="alert alert-success fw-bold">@TempData["Basari"]</div>
+    }
+
+    @if (!Model.Any())
+    {
+        <div class="alert alert-info">Onaylı ÇAP veya Yan Dal öğrencisi henüz bulunmamaktadır.</div>
+    }
+    else
+    {
+        <div id="kararAramaBos" class="alert alert-warning d-none">
+            Girilen öğrenci numarasına ait kayıt bulunamadı.
+        </div>
+
+        <div class="table-responsive shadow-sm">
+            <table class="table table-bordered table-hover align-middle bg-white" id="kararTablosu">
+                <thead class="table-dark">
+                    <tr>
+                        <th style="width: 195px;">Öğrenci &amp; Program</th>
+                        <th style="width: 185px;">Akademik Özet</th>
+                        <th>Sistem Uyarıları (Otomatik Denetim)</th>
+                        <th style="width: 230px;">Verilen Kararlar</th>
+                        <th style="width: 230px;" class="text-center">İşlemler &amp; Formlar</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var item in Model)
+                    {
+                        var o = item.Ogrenci;
+                        int kazanilanAkts = item.TamamlananAkts + item.MuafAkts;
+                        string durumRenk = o.ProgramDurumu switch
+                        {
+                            "Mezun" or "Sertifika Aldı" => "bg-success",
+                            "Kaydı Silindi" => "bg-danger",
+                            "Kayıt Donduruldu" => "bg-warning text-dark",
+                            "Yan Dal Geçiş Hakkı" => "bg-info text-dark",
+                            _ => "bg-primary"
+                        };
+
+                        <tr data-ogrenci-no="@o.OgrenciNo">
+                            <td>
+                                <div class="fw-bold">@o.OgrenciNo — @o.Ad @o.Soyad</div>
+                                <div class="small text-muted">@o.AnaBolum?.BolumAdi</div>
+                                <div class="mt-1">
+                                    <span class="badge bg-secondary">@o.BasvuruTuru</span>
+                                    <span class="badge @durumRenk">@o.ProgramDurumu</span>
+                                </div>
+                            </td>
+                            <td class="small">
+                                <div>Ana Dal GNO: <strong>@o.GenelNotOrtalamasi.ToString("0.00")</strong></div>
+                                @if (o.YandalGno.HasValue)
+                                {
+                                    <div>Yan Dal GNO: <strong>@o.YandalGno.Value.ToString("0.00")</strong></div>
+                                }
+                                <div>Kazanılan AKTS: <strong>@kazanilanAkts / @item.HedefAkts</strong></div>
+                                <div>Ders: <strong>@item.TamamlananDersSayisi / @item.HedefDersSayisi</strong></div>
+                                @if (o.GnoAltinaDusmeSayisi > 0)
+                                {
+                                    <div class="text-danger">GNO Sınır Altı: <strong>@o.GnoAltinaDusmeSayisi kez</strong></div>
+                                }
+                                @if (o.UstUsteDersAlmamaDonemSayisi > 0)
+                                {
+                                    <div class="text-danger">Ders Almama: <strong>@o.UstUsteDersAlmamaDonemSayisi dönem</strong></div>
+                                }
+                            </td>
+                            <td>
+                                @if (!item.Uyarilar.Any())
+                                {
+                                    <span class="text-muted small">Aktif risk veya işlem uyarısı bulunmuyor.</span>
+                                }
+                                else
+                                {
+                                    <div class="d-flex flex-column gap-1">
+                                        @foreach (var u in item.Uyarilar)
+                                        {
+                                            <div class="alert alert-@u.Seviye py-1 px-2 mb-0 small">
+                                                <strong>@u.Baslik:</strong> @u.Mesaj
+                                                @if (!string.IsNullOrWhiteSpace(u.YonergeMaddesi))
+                                                {
+                                                    <span class="text-muted">(@u.YonergeMaddesi)</span>
+                                                }
+                                            </div>
+                                        }
+                                    </div>
+                                }
+                            </td>
+                            <td>
+                                @if (!item.GecmisKararlar.Any())
+                                {
+                                    <span class="text-muted small">Henüz karar verilmedi.</span>
+                                }
+                                else
+                                {
+                                    @foreach (var k in item.GecmisKararlar)
+                                    {
+                                        <div class="border rounded p-2 mb-1 bg-light small">
+                                            <div class="fw-bold">@k.KararTuru</div>
+                                            <div class="text-muted">@k.KararTarihi.ToString("dd.MM.yyyy") @(string.IsNullOrWhiteSpace(k.KararNo) ? "" : $"| No: {k.KararNo}")</div>
+                                            <div class="mt-1">
+                                                <a asp-action="Form03" asp-route-kararId="@k.KararId" target="_blank" class="btn btn-xs btn-sm btn-outline-dark py-0 px-2">
+                                                    FORM03 (Karar Çıktısı)
+                                                </a>
+                                            </div>
+                                        </div>
+                                    }
+                                }
+                            </td>
+                            <td class="text-center">
+                                <div class="d-flex flex-column gap-1">
+                                    @if (User.IsInRole("Koordinator"))
+                                    {
+                                        <button type="button"
+                                                class="btn btn-sm btn-primary fw-bold"
+                                                data-ogrenci-id="@o.OgrenciId"
+                                                data-ogrenci-ad="@($"{o.OgrenciNo} - {o.Ad} {o.Soyad} ({o.BasvuruTuru})")"
+                                                data-program="@o.BasvuruTuru"
+                                                onclick="kararModalAc(this)">
+                                            Karar Ver / Kaydet
+                                        </button>
+                                    }
+                                    <div class="btn-group btn-group-sm">
+                                        <a asp-action="Form01" asp-route-ogrenciId="@o.OgrenciId" target="_blank" class="btn btn-outline-secondary">FORM01</a>
+                                        <a asp-action="Form02" asp-route-ogrenciId="@o.OgrenciId" target="_blank" class="btn btn-outline-secondary">FORM02</a>
+                                    </div>
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</div>
+
+<!-- KOORDİNATÖR KARAR PENCERESİ -->
+@if (User.IsInRole("Koordinator"))
+{
+    <div class="modal fade" id="kararModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <form asp-action="KararVer" method="post">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="ogrenciId" id="kararOgrenciId" />
+                    <div class="modal-header bg-primary text-white">
+                        <h5 class="modal-title fw-bold">Program Kararı Kaydet (Kilitli)</h5>
+                        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Kapat"></button>
+                    </div>
+                    <div class="modal-body">
+                        <p class="fw-bold text-primary mb-3" id="kararOgrenciBilgi"></p>
+
+                        <div class="mb-3">
+                            <label class="form-label small fw-bold">Karar Türü *</label>
+                            <select name="kararTuru" id="kararTuruSelect" class="form-select" required>
+                                <option value="Mezuniyet Onayı">Mezuniyet Onayı (ÇAP Diploması)</option>
+                                <option value="Yan Dal Sertifikası">Yan Dal Sertifikası Onayı</option>
+                                <option value="Kayıt Silme">Kayıt Silme (İlişik Kesme)</option>
+                                <option value="İlişik Kesme - Yan Dal Geçiş Hakkı">İlişik Kesme — Yan Dal Geçiş Hakkı (ÇAP Md. 8/1-g)</option>
+                                <option value="Uyarı / Takipte">Uyarı / Takipte (Program Devam)</option>
+                            </select>
+                        </div>
+
+                        <div class="row g-2 mb-3">
+                            <div class="col-md-6">
+                                <label class="form-label small fw-bold">Yönetim Kurulu Karar No</label>
+                                <input type="text" name="kararNo" class="form-control form-control-sm" placeholder="Örn: 2026/14-05" />
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label small fw-bold">Dayanak Yönerge Maddesi</label>
+                                <input type="text" name="dayanakYonergeMaddesi" class="form-control form-control-sm" placeholder="Örn: ÇAP Md. 8/1-c veya Md. 9/1-e" />
+                            </div>
+                        </div>
+
+                        <div>
+                            <label class="form-label small fw-bold">Karar Gerekçesi (Zorunlu) *</label>
+                            <textarea name="gerekce" id="kararGerekce" class="form-control" rows="3" placeholder="Kararın gerekçesini ve kurul değerlendirmesini yazınız..." required></textarea>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Vazgeç</button>
+                        <button type="submit" class="btn btn-primary fw-bold">Kararı Kaydet ve Kilitle</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+}
+
+@section Scripts {
+    <script>
+        function kararFiltrele() {
+            var input = document.getElementById("kararOgrenciNoAra");
+            var temizleBtn = document.getElementById("kararTemizleBtn");
+            var bosUyari = document.getElementById("kararAramaBos");
+            if (!input) return;
+
+            var aranan = input.value.trim().toLowerCase();
+            if (temizleBtn) temizleBtn.classList.toggle("d-none", aranan === "");
+
+            var satirlar = document.querySelectorAll("#kararTablosu tbody tr");
+            var gorunen = 0;
+
+            satirlar.forEach(function (tr) {
+                var no = (tr.getAttribute("data-ogrenci-no") || "").toLowerCase();
+                var eslesti = !aranan || no.includes(aranan);
+                tr.style.display = eslesti ? "" : "none";
+                if (eslesti) gorunen++;
+            });
+
+            if (bosUyari) bosUyari.classList.toggle("d-none", gorunen > 0);
+        }
+
+        function kararAramaTemizle() {
+            var input = document.getElementById("kararOgrenciNoAra");
+            if (input) {
+                input.value = "";
+                kararFiltrele();
+                input.focus();
+            }
+        }
+
+        function kararModalAc(btn) {
+            document.getElementById("kararOgrenciId").value = btn.getAttribute("data-ogrenci-id");
+            document.getElementById("kararOgrenciBilgi").innerText = btn.getAttribute("data-ogrenci-ad");
+            document.getElementById("kararGerekce").value = "";
+
+            var program = btn.getAttribute("data-program");
+            var select = document.getElementById("kararTuruSelect");
+            select.value = (program === "Yandal") ? "Yan Dal Sertifikası" : "Mezuniyet Onayı";
+
+            new bootstrap.Modal(document.getElementById("kararModal")).show();
+        }
+    </script>
+}
