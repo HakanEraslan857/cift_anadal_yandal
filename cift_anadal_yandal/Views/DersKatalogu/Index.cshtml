@@ -1,0 +1,141 @@
+﻿@model IEnumerable<cift_anadal_yandal.Models.Dersler>
+
+@{
+    ViewData["Title"] = "Ders Kataloğu";
+}
+
+<div class="container mt-4 mb-5">
+    <h2>Ders Kataloğu</h2>
+    <p class="text-muted">Sistemdeki ders kataloğunu buradan inceleyip yönetebilirsiniz. (Hiçbir ders fiziksel olarak silinmez, gerekçeli olarak pasife alınır.)</p>
+    <hr />
+
+    @if (TempData["Hata"] != null)
+    {
+        <div class="alert alert-danger fw-bold">@TempData["Hata"]</div>
+    }
+    @if (TempData["Basari"] != null)
+    {
+        <div class="alert alert-success fw-bold">@TempData["Basari"]</div>
+    }
+
+    <!-- KOORDİNATÖR İÇİN YENİ DERS EKLEME FORMU -->
+    @if (User.IsInRole("Koordinator"))
+    {
+        <div class="card shadow-sm mb-4 border-success">
+            <div class="card-header bg-success text-white fw-bold">
+                + Ders Kataloğuna Yeni Ders Ekle
+            </div>
+            <div class="card-body">
+                <form asp-action="DersEkle" method="post" class="row g-2 align-items-end">
+                    @Html.AntiForgeryToken()
+                    <div class="col-md-2">
+                        <label class="form-label small fw-bold">Ders Kodu</label>
+                        <input type="text" name="dersKodu" class="form-control form-control-sm" placeholder="Örn: 3301561" required />
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label small fw-bold">Ders Adı</label>
+                        <input type="text" name="dersAdi" class="form-control form-control-sm" required />
+                    </div>
+                    <div class="col-md-1">
+                        <label class="form-label small fw-bold">AKTS</label>
+                        <input type="number" name="akts" class="form-control form-control-sm" min="1" max="30" required />
+                    </div>
+                    <div class="col-md-1">
+                        <label class="form-label small fw-bold">Yarıyıl</label>
+                        <input type="number" name="yariyil" class="form-control form-control-sm" min="1" max="12" />
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label small fw-bold">Açıklama / Dipnot</label>
+                        <input type="text" name="aciklama" class="form-control form-control-sm" />
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label small fw-bold">İşlem Gerekçesi *</label>
+                        <input type="text" name="gerekce" class="form-control form-control-sm" placeholder="Müfredat güncellemesi..." required />
+                    </div>
+                    <div class="col-md-1">
+                        <div class="form-check mb-1">
+                            <input class="form-check-input" type="checkbox" name="secmeliMi" value="true" id="yeniSecmeli" />
+                            <label class="form-check-label small" for="yeniSecmeli">Seçmeli</label>
+                        </div>
+                        <button type="submit" class="btn btn-sm btn-success w-100 fw-bold">Ekle</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    }
+
+    <!-- MEVCUT DERS KATALOĞU LİSTESİ -->
+    <h4 class="text-dark mb-3">Sistem Ders Kataloğu (@Model.Count() Ders)</h4>
+    <div class="table-responsive shadow-sm">
+        <table class="table table-sm table-bordered table-striped align-middle bg-white">
+            <thead class="table-dark">
+                <tr>
+                    <th style="width: 110px;">Kod</th>
+                    <th>Ders Adı</th>
+                    <th style="width: 75px;">AKTS</th>
+                    <th style="width: 80px;">Yarıyıl</th>
+                    <th style="width: 90px;">Tür</th>
+                    <th style="width: 85px;">Durum</th>
+                    <th>Açıklama</th>
+                    @if (User.IsInRole("Koordinator"))
+                    {
+                        <th style="width: 240px;">Gerekçe &amp; Kaydet</th>
+                    }
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var ders in Model)
+                {
+                    if (User.IsInRole("Koordinator"))
+                    {
+                        <tr class="@(!ders.AktifMi ? "table-secondary text-muted" : "")">
+                            <form asp-action="DersGuncelle" method="post">
+                                @Html.AntiForgeryToken()
+                                <input type="hidden" name="dersId" value="@ders.DersId" />
+                                <td><input type="text" name="dersKodu" value="@ders.DersKodu" class="form-control form-control-sm" /></td>
+                                <td><input type="text" name="dersAdi" value="@ders.DersAdi" class="form-control form-control-sm" required /></td>
+                                <td><input type="number" name="akts" value="@ders.Akts" class="form-control form-control-sm" min="1" required /></td>
+                                <td><input type="number" name="yariyil" value="@ders.Yariyil" class="form-control form-control-sm" min="1" max="12" /></td>
+                                <td>
+                                    <select name="secmeliMi" class="form-select form-select-sm">
+                                        <option value="false" selected="@(!ders.SecmeliMi)">Zorunlu</option>
+                                        <option value="true" selected="@(ders.SecmeliMi)">Seçmeli</option>
+                                    </select>
+                                </td>
+                                <td>
+                                    <select name="aktifMi" class="form-select form-select-sm">
+                                        <option value="true" selected="@(ders.AktifMi)">Aktif</option>
+                                        <option value="false" selected="@(!ders.AktifMi)">Pasif</option>
+                                    </select>
+                                </td>
+                                <td><input type="text" name="aciklama" value="@ders.Aciklama" class="form-control form-control-sm" /></td>
+                                <td>
+                                    <div class="d-flex gap-1">
+                                        <input type="text" name="gerekce" class="form-control form-control-sm" placeholder="Değişiklik gerekçesi*" required />
+                                        <button type="submit" class="btn btn-sm btn-primary text-nowrap">Kaydet</button>
+                                    </div>
+                                </td>
+                            </form>
+                        </tr>
+                    }
+                    else
+                    {
+                        <tr class="@(!ders.AktifMi ? "table-secondary text-muted" : "")">
+                            <td class="fw-bold">@ders.DersKodu</td>
+                            <td>@ders.DersAdi</td>
+                            <td class="text-center">@ders.Akts</td>
+                            <td class="text-center">@(ders.Yariyil?.ToString() ?? "-")</td>
+                            <td>@(ders.SecmeliMi ? "Seçmeli" : "Zorunlu")</td>
+                            <td>
+                                <span class="badge @(ders.AktifMi ? "bg-success" : "bg-secondary")">
+                                    @(ders.AktifMi ? "Aktif" : "Pasif")
+                                </span>
+                            </td>
+                            <td class="small text-muted">@ders.Aciklama</td>
+                        </tr>
+                    }
+                }
+            </tbody>
+        </table>
+    </div>
+</div>

@@ -1,0 +1,700 @@
+﻿@model IEnumerable<cift_anadal_yandal.Models.YonergeKuralSurumleri>
+@using System.Globalization
+
+@{
+    bool koordinatorMu = User.IsInRole("Koordinator");
+    bool ogrenciMi = User.IsInRole("Ogrenci");
+    ViewData["Title"] = koordinatorMu ? "Yönerge ve Kurallar Yönetimi" : "Güncel Yönerge ve Kurallar";
+    string programTuru = ViewBag.ProgramTuru as string ?? "Çift Anadal";
+    string aktifSekme = TempData["AktifSekme"] as string ?? "maddeler";
+    bool kurallarSekmesiAcik = aktifSekme == "kurallar";
+
+    var aktifSurum = Model.FirstOrDefault(s => s.AktifMi);
+    var gecmisSurumler = Model.Where(s => !s.AktifMi).ToList();
+    var aktifKurallar = aktifSurum?.Kurallar.OrderBy(k => k.KuralId).ToList()
+                        ?? new List<cift_anadal_yandal.Models.YonergeKurallari>();
+    var aktifMaddeler = aktifSurum?.Maddeler.OrderBy(m => m.SiraNo).ThenBy(m => m.MaddeId).ToList()
+                        ?? new List<cift_anadal_yandal.Models.YonergeMaddeleri>();
+    var okunmamisBildirimler = ViewBag.OkunmamisBildirimler as List<cift_anadal_yandal.Models.YonergeBildirimleri>
+                           ?? new List<cift_anadal_yandal.Models.YonergeBildirimleri>();
+}
+
+<div class="container mt-4 mb-5">
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+        <div>
+            <h2 class="mb-0">@(koordinatorMu ? "Yönerge ve Kurallar Yönetimi" : "Güncel Yönerge ve Kurallar")</h2>
+        </div>
+        <div class="btn-group">
+            <a asp-action="Index" asp-route-programTuru="Çift Anadal"
+               class="btn @(programTuru == "Çift Anadal" ? "btn-primary fw-bold" : "btn-outline-primary")">
+                Çift Anadal Yönergesi
+            </a>
+            <a asp-action="Index" asp-route-programTuru="Yandal"
+               class="btn @(programTuru == "Yandal" ? "btn-primary fw-bold" : "btn-outline-primary")">
+                Yan Dal Yönergesi
+            </a>
+        </div>
+    </div>
+    <hr />
+
+    @if (TempData["Hata"] != null)
+    {
+        <div class="alert alert-danger fw-bold">@TempData["Hata"]</div>
+    }
+    @if (TempData["Basari"] != null)
+    {
+        <div class="alert alert-success fw-bold">@TempData["Basari"]</div>
+    }
+
+    @if (okunmamisBildirimler.Any())
+    {
+        <div class="alert alert-warning border-warning shadow-sm">
+            <div class="fw-bold mb-2">Yeni Yönerge Güncelleme Bildirimi</div>
+            @foreach (var b in okunmamisBildirimler)
+            {
+                <div class="border-top border-warning-subtle pt-2 mt-2 small">
+                    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+                        <strong>@b.Baslik</strong>
+                        <span class="text-muted">@b.OlusturmaTarihi.ToString("dd.MM.yyyy HH:mm")</span>
+                    </div>
+                    <div>@b.Mesaj</div>
+                </div>
+            }
+        </div>
+    }
+
+    @if (aktifSurum == null)
+    {
+        <div class="alert alert-warning">
+            <strong>@programTuru</strong> için aktif yönerge sürümü bulunamadı.
+        </div>
+    }
+    else
+    {
+        <div class="card shadow-sm border-primary mb-4">
+            <div class="card-header bg-primary text-white d-flex justify-content-between align-items-center flex-wrap gap-2">
+                <div>
+                    <strong>@aktifSurum.YonergeAdi</strong>
+                    <span class="badge bg-warning text-dark ms-2">Güncel Sürüm: v@(aktifSurum.SurumNo)</span>
+                </div>
+                <span class="small">
+                    Senato Kararı: <strong>@aktifSurum.SenatoKararNo</strong> (@aktifSurum.SenatoKararTarihi.ToString("dd.MM.yyyy"))
+                </span>
+            </div>
+
+            <div class="card-body">
+                @if (koordinatorMu)
+                {
+                    <ul class="nav nav-tabs mb-3" id="yonergeEditTabs" role="tablist">
+                        <li class="nav-item" role="presentation">
+                            <button class="nav-link @(!kurallarSekmesiAcik ? "active" : "") fw-bold" id="maddeler-tab" data-bs-toggle="tab" data-bs-target="#maddeler-pane" type="button" role="tab">
+                                Yönerge Maddeleri
+                            </button>
+                        </li>
+                        <li class="nav-item" role="presentation">
+                            <button class="nav-link @(kurallarSekmesiAcik ? "active" : "") fw-bold" id="kurallar-tab" data-bs-toggle="tab" data-bs-target="#kurallar-pane" type="button" role="tab">
+                                Sayısal Otomatik Kontrol Kuralları
+                            </button>
+                        </li>
+                    </ul>
+
+                    <div class="tab-content">
+                        <!-- SEKME 1: YÖNERGE MADDELERİ (DEĞİŞİKLİK YAPILINCA YENİ SÜRÜM YAYINLAMA AÇILIR) -->
+                        <div class="tab-pane fade @(!kurallarSekmesiAcik ? "show active" : "")" id="maddeler-pane" role="tabpanel">
+                            <form asp-controller="YonergeAyarlari" asp-action="YeniSurumKaydet" method="post" id="yonergeMaddeForm" novalidate>
+                                <input type="hidden" name="programTuru" value="@programTuru" />
+
+                                <div class="d-flex justify-content-end mb-3">
+                                    <button type="button" class="btn btn-sm btn-success fw-bold" id="yeniMaddeEkleBtn">
+                                        + Yeni Madde Ekle
+                                    </button>
+                                </div>
+
+                                <div id="maddelerGovde" class="d-flex flex-column gap-3">
+                                    @for (int i = 0; i < aktifMaddeler.Count; i++)
+                                    {
+                                        var madde = aktifMaddeler[i];
+                                        int satirSayisi = Math.Clamp((madde.Metin?.Split('\n').Length ?? 3) + 2, 4, 14);
+                                        <div class="card border-secondary madde-karti">
+                                            <div class="card-header bg-light py-2">
+                                                <div class="row g-2 align-items-center">
+                                                    <input type="hidden" name="maddeler.Index" value="@i" />
+                                                    <div class="col-md-2">
+                                                        <input type="text" name="maddeler[@i].MaddeNo" value="@madde.MaddeNo" class="form-control form-control-sm fw-bold" placeholder="MADDE 1" required />
+                                                    </div>
+                                                    <div class="col-md-8">
+                                                        <input type="text" name="maddeler[@i].Baslik" value="@madde.Baslik" class="form-control form-control-sm fw-semibold" placeholder="Madde Başlığı" required />
+                                                    </div>
+                                                    <div class="col-md-2 text-end">
+                                                        <button type="button" class="btn btn-sm btn-outline-danger" onclick="maddeKartiSil(this)">Kaldır</button>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                            <div class="card-body p-2">
+                                                <textarea name="maddeler[@i].Metin" rows="@satirSayisi" class="form-control form-control-sm" required>@madde.Metin</textarea>
+                                            </div>
+                                        </div>
+                                    }
+                                </div>
+
+                                <div id="maddeDegisiklikYokBilgi" class="small text-muted text-end mt-3">
+                                    Yeni sürüm yayınlamak için yönerge maddelerinde değişiklik yapınız.
+                                </div>
+
+                                <!-- SADECE YÖNERGE MADDELERİ DEĞİŞTİĞİNDE GÖRÜNEN YENİ SÜRÜM YAYINLAMA PANELİ -->
+                                <div id="yeniSurumYayinPanel" class="mt-4 pt-3 border-top d-none">
+                                    <div class="row g-3 mb-3 p-3 bg-light border rounded">
+                                        <div class="col-md-3">
+                                            <label for="senatoKararTarihi" class="form-label small fw-bold">Yeni Senato Karar Tarihi *</label>
+                                            <input type="date" id="senatoKararTarihi" name="senatoKararTarihi" value="@aktifSurum.SenatoKararTarihi.ToString("yyyy-MM-dd")" class="form-control form-control-sm" required />
+                                            <div class="invalid-feedback">Senato karar tarihi zorunludur.</div>
+                                        </div>
+                                        <div class="col-md-3">
+                                            <label for="senatoKararNo" class="form-label small fw-bold">Yeni Senato Karar No *</label>
+                                            <input type="text" id="senatoKararNo" name="senatoKararNo" value="@aktifSurum.SenatoKararNo" class="form-control form-control-sm" required />
+                                            <div class="invalid-feedback">Senato karar numarası zorunludur.</div>
+                                        </div>
+                                        <div class="col-md-6">
+                                            <label for="degisiklikGerekcesi" class="form-label small fw-bold">Yeni Sürüm / Değişiklik Gerekçesi *</label>
+                                            <input type="text" id="degisiklikGerekcesi" name="degisiklikGerekcesi" class="form-control form-control-sm" placeholder="Örn: Senato kararı ile Madde 5 güncellendi" required />
+                                            <div class="invalid-feedback fw-bold">Yeni sürüm yayınlamak için gerekçe girmek zorunludur!</div>
+                                        </div>
+                                    </div>
+
+                                    <div id="maddeHataKutusu" class="alert alert-danger fw-bold mt-3 d-none"></div>
+
+                                    <div class="d-flex justify-content-end align-items-center">
+                                        <button type="submit" class="btn btn-primary fw-bold px-4">
+                                            Yeni Sürüm Olarak Yayınla (v@(aktifSurum.SurumNo + 1))
+                                        </button>
+                                    </div>
+                                </div>
+                            </form>
+                        </div>
+
+                        <!-- SEKME 2: SAYISAL SİSTEM KURALLARI (YENİ SÜRÜM AÇMADAN DOĞRUDAN KAYDEDER) -->
+                        <div class="tab-pane fade @(kurallarSekmesiAcik ? "show active" : "")" id="kurallar-pane" role="tabpanel">
+                            <form asp-controller="YonergeAyarlari" asp-action="SayisalKurallariKaydet" method="post" id="yonergeKuralForm" novalidate>
+                                <input type="hidden" name="programTuru" value="@programTuru" />
+
+                                <datalist id="birimSecenekleri">
+                                    <option value="GNO"></option>
+                                    <option value="%"></option>
+                                    <option value="Yarıyıl"></option>
+                                    <option value="AKTS"></option>
+                                    <option value="Yıl"></option>
+                                    <option value="Ders"></option>
+                                    <option value="Dönem"></option>
+                                    <option value="Adet"></option>
+                                </datalist>
+
+                                <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+                                    <small class="text-muted">Bu sayısal değerler başvuru ve karar uyarılarındaki otomatik kontrollerde kullanılır.</small>
+                                    <button type="button" class="btn btn-sm btn-success fw-bold" id="yeniKuralEkleBtn">
+                                        + Yeni Sayısal Kural Ekle
+                                    </button>
+                                </div>
+
+                                <div class="table-responsive">
+                                    <table class="table table-sm table-bordered align-middle">
+                                        <thead class="table-light">
+                                            <tr>
+                                                <th style="min-width: 210px;">Kural Adı *</th>
+                                                <th style="min-width: 200px;">Yönerge Maddesi *</th>
+                                                <th style="width: 115px;">Sayısal Değer *</th>
+                                                <th style="width: 115px;">Birim *</th>
+                                                <th style="min-width: 190px;">Açıklama</th>
+                                                <th style="width: 75px;" class="text-center">İşlem</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody id="kurallarGovde">
+                                            @for (int i = 0; i < aktifKurallar.Count; i++)
+                                            {
+                                                var kural = aktifKurallar[i];
+                                                <tr>
+                                                    <td>
+                                                        <input type="hidden" name="kurallar.Index" value="@i" />
+                                                        <input type="hidden" name="kurallar[@i].KuralKodu" value="@kural.KuralKodu" />
+                                                        <input type="text" name="kurallar[@i].KuralAdi" value="@kural.KuralAdi" class="form-control form-control-sm fw-semibold" required />
+                                                        <small class="text-muted" style="font-size: 0.72rem;">Kod: @kural.KuralKodu</small>
+                                                    </td>
+                                                    <td>
+                                                        <input type="text" name="kurallar[@i].YonergeMaddesi" value="@kural.YonergeMaddesi" class="form-control form-control-sm" required />
+                                                    </td>
+                                                    <td>
+                                                        <input type="text" name="kurallar[@i].SayisalDeger"
+                                                               value="@kural.SayisalDeger.ToString("0.##", CultureInfo.InvariantCulture)"
+                                                               class="form-control form-control-sm fw-bold text-end" required />
+                                                    </td>
+                                                    <td>
+                                                        <input type="text" name="kurallar[@i].Birim" value="@kural.Birim" list="birimSecenekleri" class="form-control form-control-sm text-center" required />
+                                                    </td>
+                                                    <td>
+                                                        <input type="text" name="kurallar[@i].Aciklama" value="@kural.Aciklama" class="form-control form-control-sm" placeholder="İsteğe bağlı açıklama" />
+                                                    </td>
+                                                    <td class="text-center">
+                                                        <button type="button" class="btn btn-sm btn-outline-danger" onclick="kuralSatiriSil(this)" title="Kuralı kaldır">
+                                                            Kaldır
+                                                        </button>
+                                                    </td>
+                                                </tr>
+                                            }
+                                        </tbody>
+                                    </table>
+                                </div>
+
+                                <div id="kuralHataKutusu" class="alert alert-danger fw-bold mt-3 d-none"></div>
+
+                                <div class="d-flex justify-content-end align-items-center mt-3 pt-3 border-top">
+                                    <button type="submit" class="btn btn-success fw-bold px-4">
+                                        Sayısal Kuralları Kaydet
+                                    </button>
+                                </div>
+                            </form>
+                        </div>
+                    </div>
+                }
+                else
+                {
+                    <!-- BÖLÜM BAŞKANI VE ÖĞRENCİ İÇİN SALT OKUNUR GÖRÜNÜM -->
+                    <ul class="nav nav-tabs mb-3" id="yonergeOkuTabs" role="tablist">
+                        <li class="nav-item" role="presentation">
+                            <button class="nav-link active fw-bold" id="oku-maddeler-tab" data-bs-toggle="tab" data-bs-target="#oku-maddeler-pane" type="button" role="tab">
+                                Yönerge Maddeleri
+                            </button>
+                        </li>
+                        <li class="nav-item" role="presentation">
+                            <button class="nav-link fw-bold" id="oku-kurallar-tab" data-bs-toggle="tab" data-bs-target="#oku-kurallar-pane" type="button" role="tab">
+                                Sayısal Başvuru &amp; Başarı Eşikleri
+                            </button>
+                        </li>
+                    </ul>
+
+                    <div class="tab-content">
+                        <div class="tab-pane fade show active" id="oku-maddeler-pane" role="tabpanel">
+                            @if (!aktifMaddeler.Any())
+                            {
+                                <div class="alert alert-info mb-0">Bu yönerge sürümü için henüz madde metni girilmemiştir.</div>
+                            }
+                            else
+                            {
+                                <div class="mb-3">
+                                    <input type="text"
+                                           id="maddeAramaInput"
+                                           class="form-control form-control-sm"
+                                           placeholder="Yönerge maddeleri içinde ara (örn: GANO, staj, kayıt silinir, AKTS)..."
+                                           oninput="maddeFiltrele()" />
+                                </div>
+
+                                <div id="maddeAramaBos" class="alert alert-warning d-none">
+                                    Aranan ifadeye uygun yönerge maddesi bulunamadı.
+                                </div>
+
+                                <div id="saltOkunurMaddeler" class="d-flex flex-column gap-3">
+                                    @foreach (var madde in aktifMaddeler)
+                                    {
+                                        <div class="card border-secondary-subtle shadow-sm salt-okunur-madde">
+                                            <div class="card-header bg-light py-2">
+                                                <span class="badge bg-primary me-2">@madde.MaddeNo</span>
+                                                <strong class="text-dark">@madde.Baslik</strong>
+                                            </div>
+                                            <div class="card-body py-3" style="white-space: pre-line; line-height: 1.65;">@madde.Metin</div>
+                                        </div>
+                                    }
+                                </div>
+                            }
+                        </div>
+
+                        <div class="tab-pane fade" id="oku-kurallar-pane" role="tabpanel">
+                            <div class="table-responsive">
+                                <table class="table table-sm table-bordered align-middle mb-0">
+                                    <thead class="table-light">
+                                        <tr>
+                                            <th>Kural Adı</th>
+                                            <th>Yönerge Maddesi</th>
+                                            <th class="text-end">Değer</th>
+                                            <th class="text-center">Birim</th>
+                                            <th>Açıklama</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        @foreach (var kural in aktifKurallar)
+                                        {
+                                            <tr>
+                                                <td class="fw-bold">@kural.KuralAdi</td>
+                                                <td>@kural.YonergeMaddesi</td>
+                                                <td class="text-end fw-bold">@kural.SayisalDeger.ToString("0.##")</td>
+                                                <td class="text-center">@kural.Birim</td>
+                                                <td class="small text-muted">@kural.Aciklama</td>
+                                            </tr>
+                                        }
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                }
+            </div>
+        </div>
+    }
+
+    <!-- ARŞİVLENMİŞ ESKİ SÜRÜMLER (Yalnızca Koordinatör ve Bölüm Başkanı görür) -->
+    @if (!ogrenciMi && gecmisSurumler.Any())
+    {
+        <h5 class="mt-4 mb-3 text-secondary">Geçmiş (Arşivlenmiş) Sürümler</h5>
+        @foreach (var eski in gecmisSurumler)
+        {
+            string arsivCollapseId = $"arsivMaddeler_{eski.SurumId}";
+            <div class="card mb-3 border-secondary">
+                <div class="card-header bg-light d-flex justify-content-between align-items-center flex-wrap gap-2">
+                    <div>
+                        <span class="badge bg-secondary me-2">v@(eski.SurumNo)</span>
+                        <strong>Karar: @eski.SenatoKararNo</strong> (@eski.SenatoKararTarihi.ToString("dd.MM.yyyy"))
+                        <span class="text-muted small ms-2">— @eski.DegisiklikGerekcesi</span>
+                    </div>
+                    <div class="d-flex align-items-center gap-2">
+                        <small class="text-muted">@eski.OlusturanKullanici | @eski.OlusturmaTarihi.ToString("dd.MM.yyyy HH:mm")</small>
+                        @if (eski.Maddeler.Any())
+                        {
+                            <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-toggle="collapse" data-bs-target="#@arsivCollapseId">
+                                Maddeleri Gör
+                            </button>
+                        }
+                    </div>
+                </div>
+                <div class="card-body p-2">
+                    <div class="row g-2 small">
+                        @foreach (var k in eski.Kurallar.OrderBy(x => x.KuralId))
+                        {
+                            <div class="col-md-4">
+                                <div class="border rounded p-2 bg-white">
+                                    <strong>@k.KuralAdi:</strong> @k.SayisalDeger.ToString("0.##") @k.Birim
+                                    <div class="text-muted" style="font-size: 0.78rem;">@k.YonergeMaddesi</div>
+                                </div>
+                            </div>
+                        }
+                    </div>
+
+                    @if (eski.Maddeler.Any())
+                    {
+                        <div class="collapse mt-3" id="@arsivCollapseId">
+                            <div class="d-flex flex-column gap-2">
+                                @foreach (var m in eski.Maddeler.OrderBy(x => x.SiraNo).ThenBy(x => x.MaddeId))
+                                {
+                                    <div class="border rounded p-2 bg-white small">
+                                        <div class="fw-bold mb-1">@m.MaddeNo — @m.Baslik</div>
+                                        <div class="text-muted" style="white-space: pre-line;">@m.Metin</div>
+                                    </div>
+                                }
+                            </div>
+                        </div>
+                    }
+                </div>
+            </div>
+        }
+    }
+</div>
+
+@section Scripts {
+    <script>
+        function maddeFiltrele() {
+            var input = document.getElementById("maddeAramaInput");
+            var bosUyari = document.getElementById("maddeAramaBos");
+            if (!input) return;
+
+            var aranan = input.value.trim().toLowerCase();
+            var kartlar = document.querySelectorAll("#saltOkunurMaddeler .salt-okunur-madde");
+            var gorunen = 0;
+
+            kartlar.forEach(function (kart) {
+                var metin = kart.innerText.toLowerCase();
+                var eslesti = !aranan || metin.includes(aranan);
+                kart.style.display = eslesti ? "" : "none";
+                if (eslesti) gorunen++;
+            });
+
+            if (bosUyari) {
+                bosUyari.classList.toggle("d-none", gorunen > 0);
+            }
+        }
+
+        var yeniKuralSayaci = @aktifKurallar.Count;
+        var yeniMaddeSayaci = @aktifMaddeler.Count;
+        var baslangicMaddeOzeti = "";
+
+        function maddeDurumuOzetle() {
+            var govde = document.getElementById("maddelerGovde");
+            if (!govde) return "";
+
+            var kartlar = govde.querySelectorAll(".madde-karti");
+            var liste = [];
+            kartlar.forEach(function (kart) {
+                var no = kart.querySelector('input[name$=".MaddeNo"]')?.value || "";
+                var baslik = kart.querySelector('input[name$=".Baslik"]')?.value || "";
+                var metin = kart.querySelector('textarea[name$=".Metin"]')?.value || "";
+                liste.push(no + "\u001F" + baslik + "\u001F" + metin);
+            });
+            return liste.join("\u001E");
+        }
+
+        function maddeDegisiklikKontrol() {
+            var yayinPanel = document.getElementById("yeniSurumYayinPanel");
+            var bilgiSatiri = document.getElementById("maddeDegisiklikYokBilgi");
+            if (!yayinPanel) return;
+
+            var degisti = maddeDurumuOzetle() !== baslangicMaddeOzeti;
+            yayinPanel.classList.toggle("d-none", !degisti);
+            if (bilgiSatiri) {
+                bilgiSatiri.classList.toggle("d-none", degisti);
+            }
+        }
+
+        function kuralSatiriSil(buton) {
+            var govde = document.getElementById("kurallarGovde");
+            if (!govde) return;
+
+            if (govde.querySelectorAll("tr").length <= 1) {
+                alert("En az bir sayısal sistem kuralı bulunmalıdır.");
+                return;
+            }
+
+            buton.closest("tr").remove();
+        }
+
+        function maddeKartiSil(buton) {
+            var govde = document.getElementById("maddelerGovde");
+            if (!govde) return;
+
+            if (govde.querySelectorAll(".madde-karti").length <= 1) {
+                alert("Yönerge sürümünde en az bir madde bulunmalıdır.");
+                return;
+            }
+
+            buton.closest(".madde-karti").remove();
+            maddeDegisiklikKontrol();
+        }
+
+        (function () {
+            var maddeForm = document.getElementById("yonergeMaddeForm");
+            var maddeGovde = document.getElementById("maddelerGovde");
+            var maddeEkleBtn = document.getElementById("yeniMaddeEkleBtn");
+
+            if (maddeForm && maddeGovde) {
+                baslangicMaddeOzeti = maddeDurumuOzetle();
+                maddeDegisiklikKontrol();
+
+                var tarihInput = document.getElementById("senatoKararTarihi");
+                var kararInput = document.getElementById("senatoKararNo");
+                var gerekceInput = document.getElementById("degisiklikGerekcesi");
+                var maddeHataKutusu = document.getElementById("maddeHataKutusu");
+
+                maddeGovde.addEventListener("input", maddeDegisiklikKontrol);
+                maddeGovde.addEventListener("change", maddeDegisiklikKontrol);
+
+                if (maddeEkleBtn) {
+                    maddeEkleBtn.addEventListener("click", function () {
+                        var idx = yeniMaddeSayaci++;
+                        var sonrakiNo = maddeGovde.querySelectorAll(".madde-karti").length + 1;
+                        var kart = document.createElement("div");
+                        kart.className = "card border-success madde-karti";
+                        kart.innerHTML =
+                            '<div class="card-header bg-success-subtle py-2">' +
+                            '<div class="row g-2 align-items-center">' +
+                            '<input type="hidden" name="maddeler.Index" value="' + idx + '" />' +
+                            '<div class="col-md-2">' +
+                            '<input type="text" name="maddeler[' + idx + '].MaddeNo" value="MADDE ' + sonrakiNo + '" class="form-control form-control-sm fw-bold" placeholder="MADDE ' + sonrakiNo + '" required />' +
+                            '</div>' +
+                            '<div class="col-md-8">' +
+                            '<input type="text" name="maddeler[' + idx + '].Baslik" class="form-control form-control-sm fw-semibold" placeholder="Yeni madde başlığı..." required />' +
+                            '</div>' +
+                            '<div class="col-md-2 text-end">' +
+                            '<button type="button" class="btn btn-sm btn-outline-danger" onclick="maddeKartiSil(this)">Kaldır</button>' +
+                            '</div>' +
+                            '</div>' +
+                            '</div>' +
+                            '<div class="card-body p-2">' +
+                            '<textarea name="maddeler[' + idx + '].Metin" rows="4" class="form-control form-control-sm" placeholder="(1) Madde metnini buraya yazınız..." required></textarea>' +
+                            '</div>';
+
+                        maddeGovde.appendChild(kart);
+                        maddeDegisiklikKontrol();
+
+                        var baslikInput = kart.querySelector('input[name$=".Baslik"]');
+                        if (baslikInput) {
+                            baslikInput.scrollIntoView({ behavior: "smooth", block: "center" });
+                            baslikInput.focus();
+                        }
+                    });
+                }
+
+                maddeForm.addEventListener("input", function (e) {
+                    if (e.target && e.target.classList.contains("is-invalid") && e.target.value.trim() !== "") {
+                        e.target.classList.remove("is-invalid");
+                    }
+                });
+
+                maddeForm.addEventListener("submit", function (e) {
+                    var hatalar = [];
+                    var ilkHatali = null;
+
+                    maddeForm.querySelectorAll(".is-invalid").forEach(function (el) {
+                        el.classList.remove("is-invalid");
+                    });
+
+                    if (!tarihInput.value.trim()) {
+                        tarihInput.classList.add("is-invalid");
+                        hatalar.push("Senato karar tarihi zorunludur.");
+                        ilkHatali = ilkHatali || tarihInput;
+                    }
+
+                    if (!kararInput.value.trim()) {
+                        kararInput.classList.add("is-invalid");
+                        hatalar.push("Senato karar numarası zorunludur.");
+                        ilkHatali = ilkHatali || kararInput;
+                    }
+
+                    if (!gerekceInput.value.trim()) {
+                        gerekceInput.classList.add("is-invalid");
+                        hatalar.push("Yeni sürüm yayınlamak için değişiklik gerekçesi girmek zorunludur!");
+                        ilkHatali = ilkHatali || gerekceInput;
+                    }
+
+                    if (maddeGovde.querySelectorAll(".madde-karti").length === 0) {
+                        hatalar.push("En az bir yönerge maddesi bulunmalıdır.");
+                    }
+
+                    var bosMaddeVar = false;
+                    maddeGovde.querySelectorAll("input[required], textarea[required]").forEach(function (el) {
+                        if (!el.value.trim()) {
+                            el.classList.add("is-invalid");
+                            bosMaddeVar = true;
+                            ilkHatali = ilkHatali || el;
+                        }
+                    });
+
+                    if (bosMaddeVar) {
+                        hatalar.push("Tüm yönerge maddelerinde Madde No, Başlık ve Metin alanları doldurulmalıdır.");
+                    }
+
+                    if (hatalar.length > 0) {
+                        e.preventDefault();
+                        maddeHataKutusu.innerText = hatalar.join(" ");
+                        maddeHataKutusu.classList.remove("d-none");
+
+                        if (ilkHatali) {
+                            ilkHatali.scrollIntoView({ behavior: "smooth", block: "center" });
+                            ilkHatali.focus();
+                        }
+                    } else {
+                        maddeHataKutusu.classList.add("d-none");
+                    }
+                });
+            }
+
+            var kuralForm = document.getElementById("yonergeKuralForm");
+            var kuralGovde = document.getElementById("kurallarGovde");
+            var kuralEkleBtn = document.getElementById("yeniKuralEkleBtn");
+
+            if (kuralForm && kuralGovde) {
+                var kuralHataKutusu = document.getElementById("kuralHataKutusu");
+
+                if (kuralEkleBtn) {
+                    kuralEkleBtn.addEventListener("click", function () {
+                        var idx = yeniKuralSayaci++;
+                        var tr = document.createElement("tr");
+                        tr.className = "table-success";
+                        tr.innerHTML =
+                            '<td>' +
+                            '<input type="hidden" name="kurallar.Index" value="' + idx + '" />' +
+                            '<input type="hidden" name="kurallar[' + idx + '].KuralKodu" value="" />' +
+                            '<input type="text" name="kurallar[' + idx + '].KuralAdi" class="form-control form-control-sm fw-semibold" placeholder="Örn: Asgari AKTS Şartı" required />' +
+                            '<small class="text-success fw-semibold" style="font-size: 0.72rem;">Yeni kural (kod otomatik üretilir)</small>' +
+                            '</td>' +
+                            '<td>' +
+                            '<input type="text" name="kurallar[' + idx + '].YonergeMaddesi" class="form-control form-control-sm" placeholder="Örn: ÇAP Yönergesi Madde 6/2" required />' +
+                            '</td>' +
+                            '<td>' +
+                            '<input type="text" name="kurallar[' + idx + '].SayisalDeger" class="form-control form-control-sm fw-bold text-end" placeholder="Örn: 30" required />' +
+                            '</td>' +
+                            '<td>' +
+                            '<input type="text" name="kurallar[' + idx + '].Birim" list="birimSecenekleri" class="form-control form-control-sm text-center" placeholder="AKTS, %, GNO" required />' +
+                            '</td>' +
+                            '<td>' +
+                            '<input type="text" name="kurallar[' + idx + '].Aciklama" class="form-control form-control-sm" placeholder="Kural açıklaması (isteğe bağlı)" />' +
+                            '</td>' +
+                            '<td class="text-center">' +
+                            '<button type="button" class="btn btn-sm btn-outline-danger" onclick="kuralSatiriSil(this)">Kaldır</button>' +
+                            '</td>';
+
+                        kuralGovde.appendChild(tr);
+                        var ilkInput = tr.querySelector('input[type="text"]');
+                        if (ilkInput) ilkInput.focus();
+                    });
+                }
+
+                kuralForm.addEventListener("input", function (e) {
+                    if (e.target && e.target.classList.contains("is-invalid") && e.target.value.trim() !== "") {
+                        e.target.classList.remove("is-invalid");
+                    }
+                });
+
+                kuralForm.addEventListener("submit", function (e) {
+                    var hatalar = [];
+                    var ilkHatali = null;
+
+                    kuralForm.querySelectorAll(".is-invalid").forEach(function (el) {
+                        el.classList.remove("is-invalid");
+                    });
+
+                    if (kuralGovde.querySelectorAll("tr").length === 0) {
+                        hatalar.push("En az bir sayısal sistem kuralı bulunmalıdır.");
+                    }
+
+                    var bosKuralVar = false;
+                    var gecersizSayiVar = false;
+
+                    kuralGovde.querySelectorAll("tr").forEach(function (tr) {
+                        tr.querySelectorAll("input[required]").forEach(function (el) {
+                            if (!el.value.trim()) {
+                                el.classList.add("is-invalid");
+                                bosKuralVar = true;
+                                ilkHatali = ilkHatali || el;
+                            }
+                        });
+
+                        var sayiInput = tr.querySelector('input[name$=".SayisalDeger"]');
+                        if (sayiInput && sayiInput.value.trim() !== "") {
+                            var deger = sayiInput.value.trim().replace(",", ".");
+                            if (!/^-?\d+(\.\d+)?$/.test(deger)) {
+                                sayiInput.classList.add("is-invalid");
+                                gecersizSayiVar = true;
+                                ilkHatali = ilkHatali || sayiInput;
+                            }
+                        }
+                    });
+
+                    if (bosKuralVar) {
+                        hatalar.push("Sayısal kural satırlarındaki zorunlu alanlar boş bırakılamaz.");
+                    }
+
+                    if (gecersizSayiVar) {
+                        hatalar.push("Sayısal Değer alanına geçerli bir sayı giriniz (örn: 2.75 veya 20).");
+                    }
+
+                    if (hatalar.length > 0) {
+                        e.preventDefault();
+                        kuralHataKutusu.innerText = hatalar.join(" ");
+                        kuralHataKutusu.classList.remove("d-none");
+
+                        if (ilkHatali) {
+                            ilkHatali.scrollIntoView({ behavior: "smooth", block: "center" });
+                            ilkHatali.focus();
+                        }
+                    } else {
+                        kuralHataKutusu.classList.add("d-none");
+                    }
+                });
+            }
+        })();
+    </script>
+}

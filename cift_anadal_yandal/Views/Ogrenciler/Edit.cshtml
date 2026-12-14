@@ -1,0 +1,119 @@
+@model cift_anadal_yandal.Models.Ogrenciler
+
+@{
+    ViewData["Title"] = "Öğrenci Bilgilerini Düzenle";
+}
+
+<div class="container mt-4 mb-5" style="max-width: 820px;">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <h2 class="mb-0">Öğrenci Bilgilerini Düzenle</h2>
+        <span class="badge bg-secondary fs-6">@Model.ProgramDurumu</span>
+    </div>
+    <hr />
+
+    <div class="card shadow-sm">
+        <div class="card-body p-4">
+            <form asp-action="Edit" method="post">
+                <div asp-validation-summary="ModelOnly" class="alert alert-danger py-2 small"></div>
+                <input type="hidden" asp-for="OgrenciId" />
+
+                <div class="row g-3">
+                    <div class="col-md-4">
+                        <label asp-for="OgrenciNo" class="form-label fw-bold">Öğrenci Numarası *</label>
+                        <input asp-for="OgrenciNo" class="form-control" maxlength="9" inputmode="numeric"
+                               pattern="[1-9][0-9]{8}" title="0 ile başlamayan tam 9 haneli sayı giriniz." required />
+                        <span asp-validation-for="OgrenciNo" class="text-danger small"></span>
+                    </div>
+
+                    <div class="col-md-4">
+                        <label asp-for="Ad" class="form-label fw-bold">Ad *</label>
+                        <input asp-for="Ad" class="form-control" required />
+                        <span asp-validation-for="Ad" class="text-danger small"></span>
+                    </div>
+
+                    <div class="col-md-4">
+                        <label asp-for="Soyad" class="form-label fw-bold">Soyad *</label>
+                        <input asp-for="Soyad" class="form-control" required />
+                        <span asp-validation-for="Soyad" class="text-danger small"></span>
+                    </div>
+
+                    <div class="col-md-6">
+                        <label asp-for="AnaBolumId" class="form-label fw-bold">Ana Bölümü *</label>
+                        <select asp-for="AnaBolumId" asp-items="ViewBag.AnaBolumId" class="form-select" required>
+                            <option value="">-- Bölüm Seçiniz --</option>
+                        </select>
+                        <span asp-validation-for="AnaBolumId" class="text-danger small"></span>
+                    </div>
+
+                    <div class="col-md-6">
+                        <label asp-for="BasvuruTuru" class="form-label fw-bold">Program / Başvuru Türü *</label>
+                        <select asp-for="BasvuruTuru" class="form-select" required>
+                            <option value="Çift Anadal">Çift Anadal</option>
+                            <option value="Yandal">Yandal</option>
+                        </select>
+                        <span asp-validation-for="BasvuruTuru" class="text-danger small"></span>
+                    </div>
+
+                    <div class="col-md-4">
+                        <label asp-for="MevcutYariyil" class="form-label fw-bold">Mevcut Yarıyıl</label>
+                        <input asp-for="MevcutYariyil" type="number" min="1" max="12" class="form-control" />
+                        <span asp-validation-for="MevcutYariyil" class="text-danger small"></span>
+                    </div>
+
+                    <div class="col-md-8">
+                        <label for="gerekce" class="form-label fw-bold">İşlem Gerekçesi *</label>
+                        <input type="text" id="gerekce" name="gerekce" value="@ViewBag.Gerekce" class="form-control"
+                               placeholder="Örn: Ad/soyad, yarıyıl veya GANO bilgisi güncellendi" required />
+                        <span class="text-danger small">@Html.ValidationMessage("gerekce")</span>
+                    </div>
+                </div>
+
+                <!-- GNO VE SAYAÇ BİLGİLERİ -->
+                <div class="mt-4 pt-3 border-top">
+                    <div class="row g-3">
+                        <div class="col-md-4">
+                            <label asp-for="GenelNotOrtalamasi" class="form-label fw-bold">Ana Dal GANO *</label>
+                            <input asp-for="GenelNotOrtalamasi" type="text" class="form-control" inputmode="decimal"
+                                   placeholder="3,30 veya 3.30" required />
+                            <span asp-validation-for="GenelNotOrtalamasi" class="text-danger small"></span>
+                        </div>
+
+                        <div class="col-md-4">
+                            <label asp-for="GnoAltinaDusmeSayisi" class="form-label fw-bold">GNO Düşüş Sayısı</label>
+                            <input asp-for="GnoAltinaDusmeSayisi" type="number" min="0" max="10" class="form-control" />
+                            <span asp-validation-for="GnoAltinaDusmeSayisi" class="text-danger small"></span>
+                        </div>
+
+                        <div class="col-md-4">
+                            <label asp-for="UstUsteDersAlmamaDonemSayisi" class="form-label fw-bold">Ders Almama (Dönem)</label>
+                            <input asp-for="UstUsteDersAlmamaDonemSayisi" type="number" min="0" max="10" class="form-control" />
+                            <span asp-validation-for="UstUsteDersAlmamaDonemSayisi" class="text-danger small"></span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="d-flex justify-content-between align-items-center mt-4 pt-3 border-top">
+                    <a asp-action="Index" class="btn btn-secondary">Listeye Dön</a>
+                    <button type="submit" class="btn btn-primary fw-bold px-4">Değişiklikleri Kaydet</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    @{
+        await Html.RenderPartialAsync("_ValidationScriptsPartial");
+    }
+    <script>
+        if (window.jQuery && $.validator) {
+            $.validator.methods.number = function (value, element) {
+                return this.optional(element) || /^-?\d+([.,]\d+)?$/.test(value.trim());
+            };
+            $.validator.methods.range = function (value, element, param) {
+                var normalized = value.trim().replace(",", ".");
+                return this.optional(element) || (parseFloat(normalized) >= param[0] && parseFloat(normalized) <= param[1]);
+            };
+        }
+    </script>
+}

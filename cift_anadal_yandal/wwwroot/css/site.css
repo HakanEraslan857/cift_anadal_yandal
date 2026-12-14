@@ -1,0 +1,226 @@
+html {
+    font-size: 14px;
+    min-height: 100%;
+}
+
+@media (min-width: 768px) {
+    html {
+        font-size: 16px;
+    }
+}
+
+body {
+    margin: 0;
+    min-height: 100vh;
+    background-color: #f8fafc;
+}
+
+.btn:focus, .btn:active:focus, .btn-link.nav-link:focus, .form-control:focus, .form-check-input:focus {
+    box-shadow: 0 0 0 0.1rem white, 0 0 0 0.25rem #258cfb;
+}
+
+.form-floating > .form-control-plaintext::placeholder, .form-floating > .form-control::placeholder {
+    color: var(--bs-secondary-color);
+    text-align: end;
+}
+
+.form-floating > .form-control-plaintext:focus::placeholder, .form-floating > .form-control:focus::placeholder {
+    text-align: start;
+}
+
+/* ===== SOL MENÜ VE ANA YERLEŞİM ===== */
+.app-wrapper {
+    display: flex;
+    min-height: 100vh;
+    width: 100%;
+}
+
+.sol-sidebar {
+    width: 265px;
+    min-width: 265px;
+    background-color: #174276;
+    color: #ffffff;
+    display: flex;
+    flex-direction: column;
+    position: sticky;
+    top: 0;
+    height: 100vh;
+    overflow-y: auto;
+    box-shadow: 2px 0 12px rgba(15, 23, 42, 0.12);
+    z-index: 1040;
+    transition: transform 0.25s ease;
+}
+
+.sidebar-marka {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 18px 16px;
+    text-decoration: none;
+    color: #ffffff;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.16);
+}
+
+    .sidebar-marka:hover {
+        color: #ffffff;
+    }
+
+.sidebar-arma {
+    height: 46px;
+    width: auto;
+    object-fit: contain;
+    flex-shrink: 0;
+}
+
+.sidebar-marka-yazi {
+    font-family: Georgia, "Times New Roman", Times, serif;
+    font-weight: 700;
+    color: #ffffff;
+    line-height: 1.2;
+    display: flex;
+    flex-direction: column;
+}
+
+    .sidebar-marka-yazi .uni-adi {
+        font-size: 0.74rem;
+        letter-spacing: 0.3px;
+    }
+
+    .sidebar-marka-yazi .sis-adi {
+        font-size: 0.65rem;
+        letter-spacing: 0.2px;
+        opacity: 0.92;
+    }
+
+.sidebar-nav {
+    padding: 14px 10px;
+    flex-grow: 1;
+}
+
+.sidebar-link {
+    color: #ffffff !important;
+    font-weight: 500;
+    font-size: 0.93rem;
+    padding: 10px 14px;
+    border-radius: 8px;
+    border-left: 4px solid transparent;
+    transition: background-color 0.18s ease, border-color 0.18s ease;
+}
+
+    .sidebar-link:hover {
+        color: #ffffff !important;
+        background-color: rgba(255, 255, 255, 0.14);
+    }
+
+    .sidebar-link.aktif-sekme {
+        color: #ffffff !important;
+        background-color: rgba(255, 255, 255, 0.22);
+        font-weight: 700;
+        border-left: 4px solid #ffffff;
+    }
+
+/* SAĞ ANA İÇERİK VE ÜST BAR */
+.ana-icerik-alani {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    min-height: 100vh;
+}
+
+.ust-bar {
+    height: 62px;
+    background-color: #ffffff;
+    border-bottom: 1px solid #e2e8f0;
+    box-shadow: 0 1px 4px rgba(15, 23, 42, 0.04);
+    padding: 0 24px;
+    display: flex;
+    align-items: center;
+    position: sticky;
+    top: 0;
+    z-index: 1020;
+}
+
+.ust-bar-hosgeldin {
+    color: #174276;
+    font-weight: 600;
+    font-size: 0.95rem;
+}
+
+/* MOBİL EKRANLARDA AÇILIR SOL MENÜ */
+.sidebar-backdrop {
+    display: none;
+}
+
+@media (max-width: 991.98px) {
+    .sol-sidebar {
+        position: fixed;
+        left: 0;
+        top: 0;
+        bottom: 0;
+        transform: translateX(-100%);
+    }
+
+        .sol-sidebar.acik {
+            transform: translateX(0);
+        }
+
+    .sidebar-backdrop.acik {
+        display: block;
+        position: fixed;
+        inset: 0;
+        background: rgba(15, 23, 42, 0.45);
+        z-index: 1030;
+    }
+}
+
+/* GİRİŞ YAPILMAMIŞ ÜST BAR MARKA STİLİ */
+.selcuk-nav-marka {
+    text-decoration: none;
+    flex-shrink: 0;
+}
+
+.selcuk-nav-arma {
+    height: 44px;
+    width: auto;
+    object-fit: contain;
+}
+
+.selcuk-nav-yazi {
+    font-family: Georgia, "Times New Roman", Times, serif;
+    font-weight: 700;
+    color: #111827;
+    text-align: center;
+    line-height: 1.15;
+    display: flex;
+    flex-direction: column;
+}
+
+    .selcuk-nav-yazi .nav-uni {
+        font-size: 0.72rem;
+        letter-spacing: 0.2px;
+    }
+
+    .selcuk-nav-yazi .nav-sis {
+        font-size: 0.64rem;
+        letter-spacing: 0.1px;
+    }
+
+/* YAZDIRMA (FORM-01, FORM-02, FORM-03) UYUMLULUĞU */
+@media print {
+    .sol-sidebar,
+    .ust-bar,
+    .sidebar-backdrop,
+    .no-print {
+        display: none !important;
+    }
+
+    .app-wrapper,
+    .ana-icerik-alani {
+        display: block !important;
+        width: 100% !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        background: #ffffff !important;
+    }
+}

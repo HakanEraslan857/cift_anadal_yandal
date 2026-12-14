@@ -1,0 +1,83 @@
+﻿@model IEnumerable<cift_anadal_yandal.Models.Ogrenciler>
+
+@{
+    ViewData["Title"] = "Öğrenci Mesajları Paneli";
+    var tumMesajlar = ViewBag.TumMesajlar as List<cift_anadal_yandal.Models.Mesajlar> ?? new List<cift_anadal_yandal.Models.Mesajlar>();
+}
+
+<div class="container mt-4 mb-5">
+    <h2>Öğrenci Mesajları Paneli</h2>
+    <p class="text-muted">Okunmamış mesajı bulunan öğrenciler otomatik olarak en üstte listelenir.</p>
+    <hr />
+
+    @if (!Model.Any())
+    {
+        <div class="alert alert-info">Sistemde kayıtlı öğrenci bulunmamaktadır.</div>
+    }
+    else
+    {
+        <div class="table-responsive shadow-sm">
+            <table class="table table-bordered table-hover align-middle bg-white mb-0">
+                <thead class="table-dark">
+                    <tr>
+                        <th style="width: 120px;">Öğrenci No</th>
+                        <th>Ad Soyad / Bölüm</th>
+                        <th style="width: 130px;">Program</th>
+                        <th class="text-center" style="width: 130px;">Okunmamış</th>
+                        <th>Son Mesaj</th>
+                        <th class="text-center" style="width: 140px;">İşlem</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var ogr in Model)
+                    {
+                        var ogrMesajlari = tumMesajlar.Where(m => m.OgrenciId == ogr.OgrenciId).ToList();
+                        int okunmamis = ogrMesajlari.Count(m => m.GonderenRol == "Ogrenci" && !m.OkunduMu);
+                        var sonMesaj = ogrMesajlari.OrderByDescending(m => m.GonderimTarihi).FirstOrDefault();
+
+                        <tr class="@(okunmamis > 0 ? "table-warning" : "")">
+                            <td class="fw-bold">@ogr.OgrenciNo</td>
+                            <td>
+                                <div class="fw-bold">@ogr.Ad @ogr.Soyad</div>
+                                <small class="text-muted">@ogr.AnaBolum?.BolumAdi</small>
+                            </td>
+                            <td><span class="badge bg-secondary">@ogr.BasvuruTuru</span></td>
+                            <td class="text-center">
+                                @if (okunmamis > 0)
+                                {
+                                    <span class="badge bg-danger rounded-pill fs-6">@okunmamis Yeni</span>
+                                }
+                                else
+                                {
+                                    <span class="badge bg-light text-muted border">@ogrMesajlari.Count Mesaj</span>
+                                }
+                            </td>
+                            <td class="small">
+                                @if (sonMesaj != null)
+                                {
+                                    <div class="fw-bold text-dark">
+                                        @(sonMesaj.MesajMetni.Length > 60 ? sonMesaj.MesajMetni.Substring(0, 60) + "..." : sonMesaj.MesajMetni)
+                                        @if (!string.IsNullOrWhiteSpace(sonMesaj.EkDosyaAdi))
+                                        {
+                                            <span class="badge bg-info text-dark ms-1">Ek Dosya</span>
+                                        }
+                                    </div>
+                                    <div class="text-muted">@sonMesaj.GonderenAd — @sonMesaj.GonderimTarihi.ToString("dd.MM.yyyy HH:mm")</div>
+                                }
+                                else
+                                {
+                                    <span class="text-muted">Henüz yazışma yok</span>
+                                }
+                            </td>
+                            <td class="text-center">
+                                <a asp-action="Sohbet" asp-route-ogrenciId="@ogr.OgrenciId" class="btn btn-sm @(okunmamis > 0 ? "btn-danger" : "btn-primary") fw-bold">
+                                    Sohbeti Aç
+                                </a>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</div>

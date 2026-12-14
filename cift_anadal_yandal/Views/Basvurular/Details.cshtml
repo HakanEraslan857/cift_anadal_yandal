@@ -1,0 +1,247 @@
+@model cift_anadal_yandal.Models.Basvurular
+
+@{
+    ViewData["Title"] = "Başvuru Detayı ve Evraklar";
+    var kuralSurumu = ViewBag.KuralSurumu as cift_anadal_yandal.Models.YonergeKuralSurumleri;
+    bool islemAcik = !Model.KilitliMi && (Model.Durum == "Onay Bekliyor" || Model.Durum == "Beklemede");
+}
+
+<div class="container mt-4 mb-5">
+    <h3>Başvuru Detayı ve Evraklar</h3>
+    <hr />
+
+    @if (TempData["Hata"] != null)
+    {
+        <div class="alert alert-danger fw-bold">@TempData["Hata"]</div>
+    }
+    @if (TempData["Basari"] != null)
+    {
+        <div class="alert alert-success fw-bold">@TempData["Basari"]</div>
+    }
+
+    <dl class="row">
+        <dt class="col-sm-4">Öğrenci Numarası</dt>
+        <dd class="col-sm-8">@Model.Ogrenci?.OgrenciNo</dd>
+
+        <dt class="col-sm-4">Öğrenci Adı Soyadı</dt>
+        <dd class="col-sm-8">@Model.Ogrenci?.Ad @Model.Ogrenci?.Soyad</dd>
+
+        <dt class="col-sm-4">Ana Bölümü</dt>
+        <dd class="col-sm-8">@Model.Ogrenci?.AnaBolum?.BolumAdi</dd>
+
+        <dt class="col-sm-4">Genel Not Ortalaması (GNO)</dt>
+        <dd class="col-sm-8">@Model.Ogrenci?.GenelNotOrtalamasi</dd>
+
+        <dt class="col-sm-4">Başvuru Türü</dt>
+        <dd class="col-sm-8 fw-bold">
+            @Model.BasvuruTuru
+            @if (Model.GeriyeDonukMu)
+            {
+                <span class="badge bg-secondary ms-1">Geriye Dönük Kayıt</span>
+            }
+        </dd>
+
+        <dt class="col-sm-4">Başvuru Tarihi</dt>
+        <dd class="col-sm-8">@Model.BasvuruTarihi?.ToString("dd.MM.yyyy HH:mm")</dd>
+
+        <dt class="col-sm-4">Başvuru Durumu</dt>
+        <dd class="col-sm-8 fw-bold">@Model.Durum</dd>
+
+        @if (!string.IsNullOrWhiteSpace(Model.Gerekce))
+        {
+            <dt class="col-sm-4">İşlem Gerekçesi</dt>
+            <dd class="col-sm-8 text-danger fw-bold">@Model.Gerekce</dd>
+        }
+    </dl>
+
+
+    <hr class="my-3" />
+    <h5 class="mb-3 text-primary">Kayıt ve Başvuru Evrakları</h5>
+
+    <table class="table table-bordered align-middle bg-white">
+        <thead class="table-light">
+            <tr>
+                <th>Evrak Adı</th>
+                <th style="width: 200px;" class="text-center">Mevcut Dosya</th>
+                @if (User.IsInRole("Koordinator"))
+                {
+                    <th style="width: 480px;">Evrağı Güncelle / Değiştir (PDF)</th>
+                }
+            </tr>
+        </thead>
+        <tbody>
+            <!-- 1. TRANSKRİPT -->
+            <tr>
+                <td class="fw-bold">1. Transkript Belgesi</td>
+                <td class="text-center">
+                    @if (!string.IsNullOrEmpty(Model.TranskriptYolu))
+                    {
+                        <a asp-controller="Basvurular" asp-action="EvrakGoruntule" asp-route-basvuruId="@Model.BasvuruId" asp-route-belgeTuru="Transkript" target="_blank" class="btn btn-sm btn-outline-primary">PDF Görüntüle / İndir</a>
+                    }
+                    else
+                    {
+                        <span class="text-danger">Yüklenmemiş</span>
+                    }
+                </td>
+                @if (User.IsInRole("Koordinator"))
+                {
+                    <td>
+                        <form asp-controller="Basvurular" asp-action="EvrakGuncelle" method="post" enctype="multipart/form-data" class="d-flex gap-1">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="basvuruId" value="@Model.BasvuruId" />
+                            <input type="hidden" name="belgeTuru" value="Transkript" />
+                            <input type="file" name="yeniDosya" class="form-control form-control-sm" accept=".pdf,application/pdf" required />
+                            <input type="text" name="gerekce" class="form-control form-control-sm" placeholder="Gerekçe" />
+                            <button type="submit" class="btn btn-sm btn-warning fw-bold text-nowrap">Değiştir</button>
+                        </form>
+                    </td>
+                }
+            </tr>
+
+            <!-- 2. PROTOKOL FORMU -->
+            <tr>
+                <td class="fw-bold">
+                    2. @(Model.BasvuruTuru == "Yandal" ? "Yandal Kabul ve Ders Protokol Formu" : "Çift Anadal Kabul ve Ders Protokol Formu")
+                </td>
+                <td class="text-center">
+                    @if (!string.IsNullOrEmpty(Model.ProtokolFormuYolu))
+                    {
+                        <a asp-controller="Basvurular" asp-action="EvrakGoruntule" asp-route-basvuruId="@Model.BasvuruId" asp-route-belgeTuru="ProtokolFormu" target="_blank" class="btn btn-sm btn-outline-primary">PDF Görüntüle / İndir</a>
+                    }
+                    else
+                    {
+                        <span class="text-danger">Yüklenmemiş</span>
+                    }
+                </td>
+                @if (User.IsInRole("Koordinator"))
+                {
+                    <td>
+                        <form asp-controller="Basvurular" asp-action="EvrakGuncelle" method="post" enctype="multipart/form-data" class="d-flex gap-1">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="basvuruId" value="@Model.BasvuruId" />
+                            <input type="hidden" name="belgeTuru" value="ProtokolFormu" />
+                            <input type="file" name="yeniDosya" class="form-control form-control-sm" accept=".pdf,application/pdf" required />
+                            <input type="text" name="gerekce" class="form-control form-control-sm" placeholder="Gerekçe" />
+                            <button type="submit" class="btn btn-sm btn-warning fw-bold text-nowrap">Değiştir</button>
+                        </form>
+                    </td>
+                }
+            </tr>
+
+            <!-- 3. DERS KAYIT FORMU -->
+            <tr>
+                <td class="fw-bold">
+                    3. @(Model.BasvuruTuru == "Yandal" ? "Yandal Ders Kayıt Formu" : "Çift Anadal Ders Kayıt Formu")
+                </td>
+                <td class="text-center">
+                    @if (!string.IsNullOrEmpty(Model.DersKayitFormuYolu))
+                    {
+                        <a asp-controller="Basvurular" asp-action="EvrakGoruntule" asp-route-basvuruId="@Model.BasvuruId" asp-route-belgeTuru="DersKayitFormu" target="_blank" class="btn btn-sm btn-outline-primary">PDF Görüntüle / İndir</a>
+                    }
+                    else
+                    {
+                        <span class="text-danger">Yüklenmemiş</span>
+                    }
+                </td>
+                @if (User.IsInRole("Koordinator"))
+                {
+                    <td>
+                        <form asp-controller="Basvurular" asp-action="EvrakGuncelle" method="post" enctype="multipart/form-data" class="d-flex gap-1">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="basvuruId" value="@Model.BasvuruId" />
+                            <input type="hidden" name="belgeTuru" value="DersKayitFormu" />
+                            <input type="file" name="yeniDosya" class="form-control form-control-sm" accept=".pdf,application/pdf" required />
+                            <input type="text" name="gerekce" class="form-control form-control-sm" placeholder="Gerekçe" />
+                            <button type="submit" class="btn btn-sm btn-warning fw-bold text-nowrap">Değiştir</button>
+                        </form>
+                    </td>
+                }
+            </tr>
+        </tbody>
+    </table>
+
+    <div class="mt-4 d-flex flex-wrap gap-2 align-items-center">
+        @if (User.IsInRole("Koordinator"))
+        {
+            if (islemAcik)
+            {
+                <button type="button" class="btn btn-success fw-bold"
+                        onclick="onayKutusuAc('@Url.Action("Onayla", "Basvurular", new { id = Model.BasvuruId })', 'Başvuruyu Onayla ve Kilitle', 'Başvuru onaylandıktan sonra kilitlenecektir.', false, 'btn-success', 'Onayla ve Kilitle')">
+                    Kabul Et (Onayla ve Kilitle)
+                </button>
+                <button type="button" class="btn btn-warning fw-bold"
+                        onclick="onayKutusuAc('@Url.Action("DuzeltmeIste", "Basvurular", new { id = Model.BasvuruId })', 'Düzeltme İste', 'Eski başvuru denemesi korunur ve öğrenciye yeni başvuru hakkı açılır.', true, 'btn-warning', 'Düzeltme İste')">
+                    Düzeltme İste
+                </button>
+                <button type="button" class="btn btn-danger fw-bold"
+                        onclick="onayKutusuAc('@Url.Action("Reddet", "Basvurular", new { id = Model.BasvuruId })', 'Başvuruyu Reddet', 'Reddedilen başvuru kilitlenir ve gerekçe kaydedilir.', true, 'btn-danger', 'Reddet')">
+                    Reddet
+                </button>
+            }
+            else
+            {
+                <div class="alert alert-warning fw-bold mb-0 py-2">
+                    Bu başvuru '@Model.Durum' olarak sonuçlandırılmıştır ve kilitlidir.
+                </div>
+            }
+
+            if (Model.Durum != "İptal Edildi")
+            {
+                <button type="button" class="btn btn-outline-danger fw-bold"
+                        onclick="onayKutusuAc('@Url.Action("IptalEt", "Basvurular", new { id = Model.BasvuruId })', 'Başvuruyu Gerekçeli İptal Et', 'Kayıt silinmez; durumu İptal Edildi olarak kilitlenir ve denetim kaydına yazılır.', true, 'btn-danger', 'İptal Et')">
+                    Gerekçeli İptal Et
+                </button>
+            }
+        }
+        <a asp-action="Index" class="btn btn-secondary">Listeye Dön</a>
+    </div>
+</div>
+
+<!-- GEREKÇELİ ONAY / RET / DÜZELTME / İPTAL PENCERESİ -->
+<div class="modal fade" id="onayModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <form id="onayForm" method="post">
+                @Html.AntiForgeryToken()
+                <div class="modal-header bg-warning">
+                    <h5 class="modal-title fw-bold text-dark" id="onayModalBaslik">İşlem Onayı</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Kapat"></button>
+                </div>
+                <div class="modal-body py-3">
+                    <p class="fw-bold mb-2" id="onayModalAciklama">Bu işlemi onaylıyor musunuz?</p>
+                    <div class="mt-3">
+                        <label for="onayGerekce" class="form-label small fw-bold" id="onayGerekceEtiket">Gerekçe</label>
+                        <textarea name="gerekce" id="onayGerekce" class="form-control" rows="3" placeholder="İşlem gerekçesini yazınız..."></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer justify-content-center">
+                    <button type="button" class="btn btn-secondary px-4" data-bs-dismiss="modal">Vazgeç</button>
+                    <button type="submit" id="onayGonderBtn" class="btn btn-primary px-4 fw-bold">Evet</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        function onayKutusuAc(hedefUrl, baslik, aciklama, gerekceZorunlu, btnSinif, btnYazi) {
+            document.getElementById("onayForm").setAttribute("action", hedefUrl);
+            document.getElementById("onayModalBaslik").innerText = baslik;
+            document.getElementById("onayModalAciklama").innerText = aciklama;
+
+            var gerekceInput = document.getElementById("onayGerekce");
+            var gerekceEtiket = document.getElementById("onayGerekceEtiket");
+            gerekceInput.value = "";
+            gerekceInput.required = gerekceZorunlu;
+            gerekceEtiket.innerText = gerekceZorunlu ? "Gerekçe (Zorunlu) *" : "Gerekçe / Not (İsteğe bağlı)";
+
+            var gonderBtn = document.getElementById("onayGonderBtn");
+            gonderBtn.className = "btn px-4 fw-bold " + btnSinif;
+            gonderBtn.innerText = btnYazi;
+
+            var myModal = new bootstrap.Modal(document.getElementById('onayModal'));
+            myModal.show();
+        }
+    </script>
+}

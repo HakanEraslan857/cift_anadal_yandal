@@ -1,0 +1,296 @@
+﻿@{
+    var currentController = ViewContext.RouteData.Values["controller"]?.ToString();
+    var currentAction = ViewContext.RouteData.Values["action"]?.ToString();
+    bool girisYapildi = User.Identity != null && User.Identity.IsAuthenticated;
+
+    string hosgeldinMetni = "";
+    if (girisYapildi)
+    {
+        if (User.IsInRole("Koordinator"))
+        {
+            hosgeldinMetni = "Hoşgeldin (Koordinatör)";
+        }
+        else if (User.IsInRole("BolumBaskani"))
+        {
+            hosgeldinMetni = "Hoşgeldin (Bölüm Başkanı)";
+        }
+        else if (User.IsInRole("Ogrenci"))
+        {
+            hosgeldinMetni = $"Hoşgeldin, {User.Identity?.Name} (Öğrenci)";
+        }
+        else
+        {
+            hosgeldinMetni = $"Hoşgeldin, {User.Identity?.Name}";
+        }
+    }
+}
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@ViewData["Title"] - Çift Anadal Yandal Başvuru Sistemi</title>
+    <script type="importmap"></script>
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/cift_anadal_yandal.styles.css" asp-append-version="true" />
+</head>
+<body>
+    @if (girisYapildi)
+    {
+        <div class="app-wrapper">
+            <!-- MOBİL ARKA PLAN KARARTMA -->
+            <div id="sidebarBackdrop" class="sidebar-backdrop no-print" onclick="solMenuKapat()"></div>
+
+            <!-- SOL MENÜ (SIDEBAR) -->
+            <aside id="solSidebar" class="sol-sidebar no-print">
+                <a class="sidebar-marka" asp-area="" asp-controller="Home" asp-action="Index">
+                    <img src="~/images/selcuk-arma.png" alt="Selçuk Üniversitesi" class="sidebar-arma" />
+                    <div class="sidebar-marka-yazi">
+                        <span class="uni-adi">SELÇUK ÜNİVERSİTESİ</span>
+                        <span class="sis-adi">ÇİFT ANADAL / YANDAL</span>
+                        <span class="sis-adi">BAŞVURU SİSTEMİ</span>
+                    </div>
+                </a>
+
+                <nav class="sidebar-nav">
+                    <ul class="nav flex-column gap-1">
+                        @if (User.IsInRole("Ogrenci"))
+                        {
+                            <li class="nav-item">
+                                <a class="nav-link sidebar-link @(currentController == "Basvurular" && currentAction == "Create" ? "aktif-sekme" : "")"
+                                   asp-controller="Basvurular" asp-action="Create">ÇAP/Yandal Başvurusu Yap</a>
+                            </li>
+                            <li class="nav-item">
+                                <a class="nav-link sidebar-link @(currentController == "Basvurular" && currentAction != "Create" ? "aktif-sekme" : "")"
+                                   asp-controller="Basvurular" asp-action="Index">Başvurularım</a>
+                            </li>
+                            <li class="nav-item">
+                                <a class="nav-link sidebar-link @(currentController == "DersSecimi" ? "aktif-sekme" : "")"
+                                   asp-controller="DersSecimi" asp-action="Index">Ders Seçimi</a>
+                            </li>
+                            <li class="nav-item">
+                                <a class="nav-link sidebar-link d-flex justify-content-between align-items-center @(currentController == "Mesajlar" ? "aktif-sekme" : "")"
+                                   asp-controller="Mesajlar" asp-action="Index">
+                                    <span>Mesajlar</span>
+                                    <span id="okunmamisMesajRozeti" class="badge bg-danger rounded-pill d-none">0</span>
+                                </a>
+                            </li>
+                            <li class="nav-item">
+                                <a class="nav-link sidebar-link @(currentController == "Belgeler" ? "aktif-sekme" : "")"
+                                   asp-controller="Belgeler" asp-action="Index">Belgelerim</a>
+                            </li>
+                            <li class="nav-item">
+                                <a class="nav-link sidebar-link d-flex justify-content-between align-items-center @(currentController == "YonergeAyarlari" ? "aktif-sekme" : "")"
+                                   asp-controller="YonergeAyarlari" asp-action="Index">
+                                    <span>Yönerge Kuralları</span>
+                                    <span id="yonergeBildirimRozeti" class="badge bg-danger rounded-pill d-none">0</span>
+                                </a>
+                            </li>
+                        }
+
+                        @if (User.IsInRole("Koordinator") || User.IsInRole("BolumBaskani"))
+                        {
+                            <li class="nav-item">
+                                <a class="nav-link sidebar-link @(currentController == "Basvurular" ? "aktif-sekme" : "")"
+                                   asp-controller="Basvurular" asp-action="Index">Başvuru Listesi</a>
+                            </li>
+                            <li class="nav-item">
+                                <a class="nav-link sidebar-link @(currentController == "DersSecimi" ? "aktif-sekme" : "")"
+                                   asp-controller="DersSecimi" asp-action="OnayListesi">Ders Seçim Onayları</a>
+                            </li>
+                            <li class="nav-item">
+                                <a class="nav-link sidebar-link @(currentController == "Belgeler" ? "aktif-sekme" : "")"
+                                   asp-controller="Belgeler" asp-action="Index">Belge Arşivi</a>
+                            </li>
+                            <li class="nav-item">
+                                <a class="nav-link sidebar-link @(currentController == "Kararlar" ? "aktif-sekme" : "")"
+                                   asp-controller="Kararlar" asp-action="Index">Kararlar &amp; Uyarılar</a>
+                            </li>
+                        }
+
+                        @if (User.IsInRole("Koordinator"))
+                        {
+                            <li class="nav-item">
+                                <a class="nav-link sidebar-link @(currentController == "Ogrenciler" ? "aktif-sekme" : "")"
+                                   asp-controller="Ogrenciler" asp-action="Index">Öğrenci Yönetimi</a>
+                            </li>
+                            <li class="nav-item">
+                                <a class="nav-link sidebar-link d-flex justify-content-between align-items-center @(currentController == "Mesajlar" ? "aktif-sekme" : "")"
+                                   asp-controller="Mesajlar" asp-action="Panel">
+                                    <span>Mesajlar</span>
+                                    <span id="okunmamisMesajRozeti" class="badge bg-danger rounded-pill d-none">0</span>
+                                </a>
+                            </li>
+                        }
+
+                        @if (User.IsInRole("Koordinator") || User.IsInRole("BolumBaskani"))
+                        {
+                            <li class="nav-item">
+                                <a class="nav-link sidebar-link d-flex justify-content-between align-items-center @(currentController == "YonergeAyarlari" ? "aktif-sekme" : "")"
+                                   asp-controller="YonergeAyarlari" asp-action="Index">
+                                    <span>Yönerge Kuralları</span>
+                                    @if (User.IsInRole("BolumBaskani"))
+                                    {
+                                        <span id="yonergeBildirimRozeti" class="badge bg-danger rounded-pill d-none">0</span>
+                                    }
+                                </a>
+                            </li>
+                            <li class="nav-item">
+                                <a class="nav-link sidebar-link @(currentController == "DersKatalogu" ? "aktif-sekme" : "")"
+                                   asp-controller="DersKatalogu" asp-action="Index">Ders Kataloğu</a>
+                            </li>
+                            <li class="nav-item">
+                                <a class="nav-link sidebar-link @(currentController == "IslemKayitlari" ? "aktif-sekme" : "")"
+                                   asp-controller="IslemKayitlari" asp-action="Index">İşlem Kayıtları</a>
+                            </li>
+                        }
+
+                        @if (User.IsInRole("Koordinator"))
+                        {
+                            <li class="nav-item">
+                                <a class="nav-link sidebar-link @(currentController == "TopluAktarim" ? "aktif-sekme" : "")"
+                                   asp-controller="TopluAktarim" asp-action="Index">Toplu Aktarım (CSV)</a>
+                            </li>
+                            <li class="nav-item">
+                                <a class="nav-link sidebar-link @(currentController == "Kullanicilar" && currentAction == "SifreYonetimi" ? "aktif-sekme" : "")"
+                                   asp-controller="Kullanicilar" asp-action="SifreYonetimi">Şifre Yönetimi</a>
+                            </li>
+                        }
+                    </ul>
+                </nav>
+            </aside>
+
+            <!-- SAĞ ANA İÇERİK ALANI -->
+            <div class="ana-icerik-alani">
+                <!-- ÜST BAR (Sadece Hoşgeldin ve Çıkış Yap) -->
+                <header class="ust-bar no-print">
+                    <button type="button" class="btn btn-outline-secondary btn-sm d-lg-none" onclick="solMenuAc()" aria-label="Menüyü Aç">
+                        &#9776; Menü
+                    </button>
+
+                    <div class="ms-auto d-flex align-items-center gap-3">
+                        <span class="ust-bar-hosgeldin">@hosgeldinMetni</span>
+                        <form asp-controller="Kullanicilar" asp-action="Logout" method="post" asp-antiforgery="true" class="d-inline">
+                            <button type="submit" class="btn btn-sm btn-outline-danger fw-semibold px-3">
+                                Çıkış Yap
+                            </button>
+                        </form>
+                    </div>
+                </header>
+
+                <!-- SAYFA İÇERİĞİ -->
+                <main role="main" class="flex-grow-1 p-3 p-md-4">
+                    <div class="container-fluid px-0">
+                        @RenderBody()
+                    </div>
+                </main>
+
+                <footer class="border-top bg-white text-muted py-3 px-4 small no-print">
+                    &copy; 2026 - Selçuk Üniversitesi Çift Anadal / Yandal Başvuru Sistemi
+                </footer>
+            </div>
+        </div>
+    }
+    else
+    {
+        <!-- GİRİŞ YAPILMAMIŞ SAYFALAR (Ana Sayfa / Login) -->
+        <header class="no-print">
+            <nav class="navbar navbar-expand-sm navbar-light bg-white border-bottom box-shadow mb-3">
+                <div class="container-fluid">
+                    <a class="navbar-brand d-flex align-items-center gap-2 py-1 me-3 selcuk-nav-marka"
+                       asp-area="" asp-controller="Home" asp-action="Index">
+                        <img src="~/images/selcuk-arma.png" alt="Selçuk Üniversitesi" class="selcuk-nav-arma" />
+                        <div class="selcuk-nav-yazi">
+                            <span class="nav-uni">SELÇUK ÜNİVERSİTESİ</span>
+                            <span class="nav-sis">ÇİFT ANADAL / YANDAL</span>
+                            <span class="nav-sis">BAŞVURU SİSTEMİ</span>
+                        </div>
+                    </a>
+                    <div class="ms-auto">
+                        <a class="nav-link text-dark fw-semibold" asp-area="" asp-controller="Home" asp-action="Index">Ana Sayfa</a>
+                    </div>
+                </div>
+            </nav>
+        </header>
+
+        <div class="container">
+            <main role="main" class="pb-3">
+                @RenderBody()
+            </main>
+        </div>
+
+        <footer class="border-top text-muted py-3 text-center small no-print">
+            &copy; 2026 - Selçuk Üniversitesi Çift Anadal / Yandal Başvuru Sistemi
+        </footer>
+    }
+
+    <script src="~/lib/jquery/dist/jquery.min.js"></script>
+    <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="~/js/site.js" asp-append-version="true"></script>
+    @await RenderSectionAsync("Scripts", required: false)
+
+    @if (girisYapildi)
+    {
+        <script>
+                function solMenuAc() {
+                    document.getElementById("solSidebar")?.classList.add("acik");
+                    document.getElementById("sidebarBackdrop")?.classList.add("acik");
+                }
+                function solMenuKapat() {
+                    document.getElementById("solSidebar")?.classList.remove("acik");
+                    document.getElementById("sidebarBackdrop")?.classList.remove("acik");
+                }
+        </script>
+    }
+
+    @if (girisYapildi && (User.IsInRole("Ogrenci") || User.IsInRole("Koordinator")))
+    {
+        <script>
+                (function () {
+                    function bildirimKontrol() {
+                        fetch('@Url.Action("OkunmamisSayisi", "Mesajlar")')
+                            .then(r => r.ok ? r.json() : null)
+                            .then(data => {
+                                var rozet = document.getElementById("okunmamisMesajRozeti");
+                                if (!rozet || !data) return;
+                                if (data.sayi > 0) {
+                                    rozet.innerText = data.sayi;
+                                    rozet.classList.remove("d-none");
+                                } else {
+                                    rozet.classList.add("d-none");
+                                }
+                            }).catch(() => { });
+                    }
+                    bildirimKontrol();
+                    setInterval(bildirimKontrol, 20000);
+                })();
+        </script>
+    }
+
+    @if (girisYapildi && (User.IsInRole("Ogrenci") || User.IsInRole("BolumBaskani")))
+    {
+        <script>
+                (function () {
+                    function yonergeBildirimKontrol() {
+                        fetch('@Url.Action("OkunmamisBildirimSayisi", "YonergeAyarlari")')
+                            .then(r => r.ok ? r.json() : null)
+                            .then(data => {
+                                var rozet = document.getElementById("yonergeBildirimRozeti");
+                                if (!rozet || !data) return;
+                                if (data.sayi > 0) {
+                                    rozet.innerText = data.sayi;
+                                    rozet.classList.remove("d-none");
+                                } else {
+                                    rozet.classList.add("d-none");
+                                }
+                            }).catch(() => { });
+                    }
+                    yonergeBildirimKontrol();
+                    setInterval(yonergeBildirimKontrol, 20000);
+                })();
+        </script>
+    }
+
+</body>
+</html>

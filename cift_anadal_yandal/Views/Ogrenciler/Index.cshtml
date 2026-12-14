@@ -1,0 +1,207 @@
+@model IEnumerable<cift_anadal_yandal.Models.Ogrenciler>
+
+@{
+    ViewData["Title"] = "Öğrenci Yönetimi";
+}
+
+<div class="container mt-4 mb-5">
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+        <h2 class="mb-0">Öğrenci Yönetimi</h2>
+        <div class="d-flex gap-2 align-items-center flex-wrap">
+            <input type="text"
+                   id="ogrenciNoAra"
+                   class="form-control form-control-sm"
+                   style="min-width: 230px;"
+                   inputmode="numeric"
+                   placeholder="Öğrenci numarası ile ara..."
+                   oninput="ogrenciFiltrele()" />
+            <button type="button"
+                    id="ogrenciTemizleBtn"
+                    class="btn btn-sm btn-outline-secondary text-nowrap d-none"
+                    onclick="ogrenciAramaTemizle()">
+                Temizle
+            </button>
+            <a asp-action="Create" class="btn btn-primary btn-sm fw-bold text-nowrap">+ Yeni Öğrenci Ekle</a>
+        </div>
+    </div>
+
+    @if (TempData["Hata"] != null)
+    {
+        <div class="alert alert-danger fw-bold">@TempData["Hata"]</div>
+    }
+    @if (TempData["Basari"] != null)
+    {
+        <div class="alert alert-success fw-bold">@TempData["Basari"]</div>
+    }
+
+    <div id="ogrenciAramaBos" class="alert alert-warning d-none">
+        Girilen öğrenci numarasına ait kayıt bulunamadı.
+    </div>
+
+    <div class="table-responsive shadow-sm">
+        <table class="table table-bordered table-striped align-middle mb-0 bg-white" id="ogrenciTablosu">
+            <thead class="table-dark">
+                <tr>
+                    <th>Öğrenci No</th>
+                    <th>Ad Soyad</th>
+                    <th>GNO</th>
+                    <th>Ana Bölüm</th>
+                    <th>Başvuru Türü</th>
+                    <th class="text-center">Program Durumu</th>
+                    <th style="width: 310px;">İşlemler</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var item in Model)
+                {
+                    string programDurumu = string.IsNullOrWhiteSpace(item.ProgramDurumu) ? "Aktif" : item.ProgramDurumu;
+                    bool aktifMi = programDurumu == "Aktif";
+                    bool dondurulduMu = programDurumu == "Kayıt Donduruldu";
+                    string durumRozet = programDurumu switch
+                    {
+                        "Aktif" => "bg-success",
+                        "Kayıt Donduruldu" => "bg-warning text-dark",
+                        "Mezun" or "Yan Dal Sertifikası Aldı" => "bg-primary",
+                        _ => "bg-secondary"
+                    };
+
+                    <tr data-ogrenci-no="@item.OgrenciNo" class="@(dondurulduMu ? "table-warning" : "")">
+                        <td class="fw-bold">@item.OgrenciNo</td>
+                        <td>@item.Ad @item.Soyad</td>
+                        <td>@item.GenelNotOrtalamasi</td>
+                        <td>@item.AnaBolum?.BolumAdi</td>
+                        <td><span class="badge bg-info text-dark">@item.BasvuruTuru</span></td>
+                        <td class="text-center">
+                            <span class="badge @durumRozet">@programDurumu</span>
+                        </td>
+                        <td>
+                            <div class="d-flex gap-2 flex-wrap">
+                                @if (User.IsInRole("Koordinator"))
+                                {
+                                    if (aktifMi)
+                                    {
+                                        <button type="button"
+                                                class="btn btn-sm btn-warning fw-bold text-dark"
+                                                data-ogrenci-id="@item.OgrenciId"
+                                                data-ogrenci-ad="@($"{item.OgrenciNo} - {item.Ad} {item.Soyad}")"
+                                                data-islem="dondur"
+                                                onclick="kayitDondurModalAc(this)">
+                                            Kaydı Dondur
+                                        </button>
+                                    }
+                                    else if (dondurulduMu)
+                                    {
+                                        <button type="button"
+                                                class="btn btn-sm btn-success fw-bold"
+                                                data-ogrenci-id="@item.OgrenciId"
+                                                data-ogrenci-ad="@($"{item.OgrenciNo} - {item.Ad} {item.Soyad}")"
+                                                data-islem="ac"
+                                                onclick="kayitDondurModalAc(this)">
+                                            Kaydı Aç
+                                        </button>
+                                    }
+                                }
+                                <a asp-controller="Mesajlar" asp-action="Sohbet" asp-route-ogrenciId="@item.OgrenciId" class="btn btn-sm btn-outline-primary">Mesajlaş</a>
+                                <a asp-action="Edit" asp-route-id="@item.OgrenciId" class="btn btn-sm btn-outline-secondary">Düzenle</a>
+                            </div>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- KAYIT DONDURMA / AKTİFLEŞTİRME ONAY MODALI -->
+<div class="modal fade" id="kayitDondurModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <form id="kayitDondurForm" method="post">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="id" id="dondurOgrenciId" />
+                <div class="modal-header" id="dondurModalHeader">
+                    <h5 class="modal-title fw-bold" id="dondurModalBaslik">Kayıt Dondurma</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Kapat"></button>
+                </div>
+                <div class="modal-body">
+                    <p class="fw-bold mb-2" id="dondurOgrenciBilgi"></p>
+                    <p class="small text-muted mb-3" id="dondurAciklama"></p>
+                    <label for="dondurGerekce" class="form-label small fw-bold">Not / Gerekçe (İsteğe bağlı)</label>
+                    <input type="text" name="gerekce" id="dondurGerekce" class="form-control form-control-sm" placeholder="Örn: Öğrencinin talebi üzerine kayıt donduruldu" />
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Vazgeç</button>
+                    <button type="submit" id="dondurOnayBtn" class="btn btn-warning fw-bold">Onayla</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        function ogrenciFiltrele() {
+            var input = document.getElementById("ogrenciNoAra");
+            var temizleBtn = document.getElementById("ogrenciTemizleBtn");
+            var bosUyari = document.getElementById("ogrenciAramaBos");
+            if (!input) return;
+
+            var aranan = input.value.trim().toLowerCase();
+            if (temizleBtn) temizleBtn.classList.toggle("d-none", aranan === "");
+
+            var satirlar = document.querySelectorAll("#ogrenciTablosu tbody tr");
+            var gorunen = 0;
+
+            satirlar.forEach(function (tr) {
+                var no = (tr.getAttribute("data-ogrenci-no") || "").toLowerCase();
+                var eslesti = !aranan || no.includes(aranan);
+                tr.style.display = eslesti ? "" : "none";
+                if (eslesti) gorunen++;
+            });
+
+            if (bosUyari) {
+                bosUyari.classList.toggle("d-none", gorunen > 0);
+            }
+        }
+
+        function ogrenciAramaTemizle() {
+            var input = document.getElementById("ogrenciNoAra");
+            if (input) {
+                input.value = "";
+                ogrenciFiltrele();
+                input.focus();
+            }
+        }
+
+        function kayitDondurModalAc(btn) {
+            var islem = btn.getAttribute("data-islem");
+            var form = document.getElementById("kayitDondurForm");
+            var header = document.getElementById("dondurModalHeader");
+            var baslik = document.getElementById("dondurModalBaslik");
+            var aciklama = document.getElementById("dondurAciklama");
+            var onayBtn = document.getElementById("dondurOnayBtn");
+
+            document.getElementById("dondurOgrenciId").value = btn.getAttribute("data-ogrenci-id");
+            document.getElementById("dondurOgrenciBilgi").innerText = btn.getAttribute("data-ogrenci-ad");
+            document.getElementById("dondurGerekce").value = "";
+
+            if (islem === "dondur") {
+                form.action = "@Url.Action("KayitDondur", "Ogrenciler")";
+                header.className = "modal-header bg-warning text-dark";
+                baslik.innerText = "Öğrenci Kaydını Dondur";
+                aciklama.innerText = "Öğrencinin program durumu 'Kayıt Donduruldu' olarak işaretlenecek ve ders kayıtları açık olsa bile yeni ders seçemeyecektir.";
+                onayBtn.className = "btn btn-warning fw-bold text-dark";
+                onayBtn.innerText = "Kaydı Dondur";
+            } else {
+                form.action = "@Url.Action("KayitDondurmaKaldir", "Ogrenciler")";
+                header.className = "modal-header bg-success text-white";
+                baslik.innerText = "Kayıt Dondurmayı Kaldır";
+                aciklama.innerText = "Öğrencinin program durumu yeniden 'Aktif' yapılacak ve ders kayıtları açıldığında ders seçebilecektir.";
+                onayBtn.className = "btn btn-success fw-bold";
+                onayBtn.innerText = "Kaydı Aktifleştir";
+            }
+
+            new bootstrap.Modal(document.getElementById("kayitDondurModal")).show();
+        }
+    </script>
+}

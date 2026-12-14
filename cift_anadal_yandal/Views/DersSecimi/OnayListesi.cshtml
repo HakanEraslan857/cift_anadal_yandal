@@ -1,0 +1,766 @@
+﻿@model IEnumerable<IGrouping<cift_anadal_yandal.Models.Ogrenciler, cift_anadal_yandal.Models.OgrenciDersSecimleri>>
+
+@{
+    ViewData["Title"] = "Ders Seçim Onayları";
+    var tumDersler = ViewBag.TumDersler as List<cift_anadal_yandal.Models.Dersler> ?? new List<cift_anadal_yandal.Models.Dersler>();
+    var ogrenciOzetleri = ViewBag.OgrenciOzetleri as Dictionary<int, cift_anadal_yandal.Models.OgrenciDersOzet> ?? new Dictionary<int, cift_anadal_yandal.Models.OgrenciDersOzet>();
+    var aktifKayit = ViewBag.AktifKayit as cift_anadal_yandal.Models.DersKayitDonemleri;
+    int? acikOgrenciId = TempData["AcikOgrenciId"] as int?;
+
+    bool kayitAcikMi = aktifKayit != null;
+    var aktifTranskript = ViewBag.AktifTranskript as cift_anadal_yandal.Models.DonemSonuTranskriptDonemleri;
+    bool transkriptAcikMi = aktifTranskript != null;
+}
+
+<div class="container-fluid px-4 mt-4 mb-5">
+    <div>
+        <h2 class="mb-1">Öğrenci Ders Seçimi</h2>
+    </div>
+    <hr />
+
+    @if (TempData["Hata"] != null)
+    {
+        <div class="alert alert-danger fw-bold">@TempData["Hata"]</div>
+    }
+    @if (TempData["Basari"] != null)
+    {
+        <div class="alert alert-success fw-bold">@TempData["Basari"]</div>
+    }
+
+    <!-- DERS KAYIT VE TRANSKRİPT ZORUNLULUĞU YÖNETİMİ (AÇ / KAPAT) -->
+    <div class="row g-3 mb-3">
+        <!-- SOL: DERS KAYIT YÖNETİMİ -->
+        <div class="col-lg-6">
+            <div class="card @(kayitAcikMi ? "border-success" : "border-primary") shadow-sm h-100">
+                <div class="card-header @(kayitAcikMi ? "bg-success text-white" : "bg-light text-dark") d-flex justify-content-between align-items-center flex-wrap gap-2">
+                    <div class="d-flex align-items-center flex-wrap gap-2">
+                        <strong>Ders Kayıt Yönetimi</strong>
+                        @if (kayitAcikMi && aktifKayit != null)
+                        {
+                            <span class="badge bg-white text-success fw-bold">AÇIK</span>
+                            <span class="small">(@aktifKayit.OlusturmaTarihi.ToString("dd.MM.yyyy HH:mm"))</span>
+                        }
+                        else
+                        {
+                            <span class="badge bg-secondary">KAPALI</span>
+                        }
+                    </div>
+
+                    @if (User.IsInRole("Koordinator") && kayitAcikMi && aktifKayit != null)
+                    {
+                        <form asp-action="DersKaydiKapat" method="post" class="d-inline">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="donemId" value="@aktifKayit.DonemId" />
+                            <button type="submit"
+                                    class="btn btn-sm btn-light text-danger fw-bold"
+                                    onclick="return confirm('Ders kayıtları tüm öğrenciler için kapatılacak. Onaylıyor musunuz?')">
+                                Ders Kayıtlarını Kapat
+                            </button>
+                        </form>
+                    }
+                </div>
+
+                @if (kayitAcikMi)
+                {
+                    <div class="card-body py-2 bg-white small text-muted">
+                        @if (!string.IsNullOrWhiteSpace(aktifKayit?.Aciklama))
+                        {
+                            <strong>Duyuru:</strong>
+                            @aktifKayit.Aciklama
+                        }
+                        else
+                        {
+                            <span>Tüm aktif öğrenciler şu anda ders seçimi yapabilir.</span>
+                        }
+                    </div>
+                }
+                else if (User.IsInRole("Koordinator"))
+                {
+                    <div class="card-body py-3 bg-white">
+                        <form asp-action="DersKaydiAc" method="post" class="row g-2 align-items-end">
+                            @Html.AntiForgeryToken()
+                            <div class="col-md-8">
+                                <label class="form-label small fw-bold mb-1">Açıklama / Duyuru (İsteğe bağlı)</label>
+                                <input type="text"
+                                       name="aciklama"
+                                       class="form-control form-control-sm"
+                                       placeholder="Örn: Ders kayıtları açılmıştır..." />
+                            </div>
+                            <div class="col-md-4">
+                                <button type="submit" class="btn btn-sm btn-success fw-bold w-100">
+                                    Ders Kayıtlarını Aç
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                }
+            </div>
+        </div>
+
+        <!-- SAĞ: TRANSKRİPT ZORUNLULUĞU YÖNETİMİ -->
+        <div class="col-lg-6">
+            <div class="card @(transkriptAcikMi ? "border-warning" : "border-secondary") shadow-sm h-100">
+                <div class="card-header @(transkriptAcikMi ? "bg-warning text-dark" : "bg-light text-dark") d-flex justify-content-between align-items-center flex-wrap gap-2">
+                    <div class="d-flex align-items-center flex-wrap gap-2">
+                        <strong>Transkript Zorunluluğu Yönetimi</strong>
+                        @if (transkriptAcikMi && aktifTranskript != null)
+                        {
+                            <span class="badge bg-dark text-warning fw-bold">AÇIK</span>
+                            <span class="small">(@aktifTranskript.OlusturmaTarihi.ToString("dd.MM.yyyy HH:mm"))</span>
+                        }
+                        else
+                        {
+                            <span class="badge bg-secondary">KAPALI</span>
+                        }
+                    </div>
+
+                    @if (User.IsInRole("Koordinator") && transkriptAcikMi && aktifTranskript != null)
+                    {
+                        <form asp-action="TranskriptZorunluluguKapat" method="post" class="d-inline">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="donemId" value="@aktifTranskript.DonemId" />
+                            <button type="submit"
+                                    class="btn btn-sm btn-dark text-white fw-bold"
+                                    onclick="return confirm('Transkript yükleme zorunluluğu tüm öğrenciler için kapatılacak. Onaylıyor musunuz?')">
+                                Zorunluluğu Kapat
+                            </button>
+                        </form>
+                    }
+                </div>
+
+                @if (transkriptAcikMi)
+                {
+                    <div class="card-body py-2 bg-white small text-muted">
+                        @if (!string.IsNullOrWhiteSpace(aktifTranskript?.Aciklama))
+                        {
+                            <strong>Duyuru:</strong>
+                            @aktifTranskript.Aciklama
+                        }
+                        else
+                        {
+                            <span>Tüm aktif öğrencilerden güncel transkript yüklemesi bekleniyor.</span>
+                        }
+                    </div>
+                }
+                else if (User.IsInRole("Koordinator"))
+                {
+                    <div class="card-body py-3 bg-white">
+                        <form asp-action="TranskriptZorunluluguAc" method="post" class="row g-2 align-items-end">
+                            @Html.AntiForgeryToken()
+                            <div class="col-md-8">
+                                <label class="form-label small fw-bold mb-1">Açıklama / Duyuru (İsteğe bağlı)</label>
+                                <input type="text"
+                                       name="aciklama"
+                                       class="form-control form-control-sm"
+                                       placeholder="Örn: Güncel e-Devlet/OBS transkriptinizi yükleyiniz." />
+                            </div>
+                            <div class="col-md-4">
+                                <button type="submit" class="btn btn-sm btn-warning fw-bold w-100">
+                                    Transkript Zorunluluğu Aç
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+
+    <!-- ÖĞRENCİ NUMARASI ARAMA ÇUBUĞU (YÖNETİM KUTUSUNUN ALTINDA) -->
+    <div class="d-flex justify-content-start align-items-center gap-2 mb-3">
+        <input type="text"
+               id="dersOnayOgrenciNoAra"
+               class="form-control form-control-sm"
+               style="max-width: 260px;"
+               inputmode="numeric"
+               placeholder="Öğrenci numarası ile ara..."
+               oninput="dersOnayFiltrele()" />
+        <button type="button"
+                id="dersOnayTemizleBtn"
+                class="btn btn-sm btn-outline-secondary text-nowrap d-none"
+                onclick="dersOnayAramaTemizle()">
+            Temizle
+        </button>
+    </div>
+
+    @if (!Model.Any())
+    {
+        <div class="alert alert-info">Henüz ders seçimi yapan öğrenci bulunmamaktadır.</div>
+    }
+    else
+    {
+        <div id="dersOnayAramaBos" class="alert alert-warning d-none">
+            Girilen öğrenci numarasına ait ders seçimi bulunamadı.
+        </div>
+
+        <div class="table-responsive shadow-sm">
+            <table class="table table-bordered table-hover align-middle mb-0 bg-white" id="dersOnayTablosu">
+                <thead class="table-dark">
+                    <tr>
+                        <th>Öğrenci Numarası</th>
+                        <th>Adı Soyadı</th>
+                        <th>Son İşlem Tarihi</th>
+                        <th>Başvuru Türü</th>
+                        <th class="text-center">Genel Durum</th>
+                        <th class="text-center">Detay</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var grup in Model)
+                    {
+                        var ogrenci = grup.Key;
+                        var enGuncelKayit = grup.OrderByDescending(x => x.SecimTarihi).ThenByDescending(x => x.SecimId).First();
+                        bool kilitsizVarMi = grup.Any(x => !x.KilitliMi);
+                        var genelDurum = grup.Any(x => !x.KilitliMi && (x.Durum == "Onay Bekliyor" || x.Durum == "Koordinatör Onayı Bekliyor"))
+                            ? "Onay Bekliyor"
+                            : enGuncelKayit.Durum;
+
+                        var sonTarih = grup.Max(x => x.SecimTarihi);
+                        var aktifDersler = grup.Where(x => x.Durum != "İptal Edildi" && x.Durum != "Reddedildi").ToList();
+                        var aktifToplamAkts = aktifDersler.Sum(x => x.Yuva?.GerekliAkts ?? x.Ders?.Akts ?? 0);
+                        ogrenciOzetleri.TryGetValue(ogrenci.OgrenciId, out var ozet);
+
+                        string collapseId = $"dersDetay_{ogrenci.OgrenciId}";
+                        bool acikMi = (acikOgrenciId != null && acikOgrenciId == ogrenci.OgrenciId);
+
+                        var aktifDersIdleri = aktifDersler
+                            .Where(x => x.AkademikDurum != "Başarısız")
+                            .Select(x => x.DersId)
+                            .ToHashSet();
+                        var secilebilirDersler = tumDersler.Where(d => !aktifDersIdleri.Contains(d.DersId)).ToList();
+
+                        string durumRozet = genelDurum switch
+                        {
+                            "Onaylandı" or "Onaylandı ve Kilitli" => "bg-success",
+                            "Reddedildi" or "İptal Edildi" => "bg-danger",
+                            "Düzeltme İstendi" => "bg-info text-dark",
+                            _ => "bg-warning text-dark"
+                        };
+
+                        <!-- ÖĞRENCİ ÖZET SATIRI -->
+                        <tr class="ogrenci-ozet-satir"
+                            data-ogrenci-no="@ogrenci.OgrenciNo"
+                            data-detay-id="@collapseId"
+                            style="cursor: pointer;"
+                            data-bs-toggle="collapse"
+                            data-bs-target="#@collapseId"
+                            aria-expanded="@(acikMi ? "true" : "false")">
+                            <td class="fw-bold">@ogrenci.OgrenciNo</td>
+                            <td class="fw-bold text-primary">@ogrenci.Ad @ogrenci.Soyad</td>
+                            <td>@sonTarih?.ToString("dd.MM.yyyy HH:mm")</td>
+                            <td>
+                                <span class="badge bg-info text-dark">@ogrenci.BasvuruTuru</span>
+                                <small class="text-muted ms-1">(@ogrenci.AnaBolum?.BolumAdi)</small>
+                            </td>
+                            <td class="text-center">
+                                <span class="badge @durumRozet">@genelDurum</span>
+                            </td>
+                            <td class="text-center">
+                                <button type="button" class="btn btn-sm btn-outline-dark">
+                                    Dersleri Gör (@aktifDersler.Count Aktif Ders | @aktifToplamAkts AKTS) ▼
+                                </button>
+                            </td>
+                        </tr>
+
+                        <!-- AÇILIR DETAY SATIRI -->
+                        <tr class="collapse @(acikMi ? "show" : "") bg-light" id="@collapseId">
+                            <td colspan="6" class="p-4">
+
+                                <!-- AKTS ÖZET KARTLARI -->
+                                @if (ozet != null)
+                                {
+                                    <div class="row g-2 mb-4 text-center">
+                                        <div class="col-6 col-md">
+                                            <div class="border rounded bg-white p-2 shadow-sm">
+                                                <div class="small text-muted">Hedef AKTS</div>
+                                                <div class="fs-5 fw-bold text-dark">@ozet.HedefAkts</div>
+                                            </div>
+                                        </div>
+                                        <div class="col-6 col-md">
+                                            <div class="border rounded bg-white p-2 shadow-sm">
+                                                <div class="small text-muted">Tamamlanan</div>
+                                                <div class="fs-5 fw-bold text-success">@ozet.TamamlananAkts AKTS</div>
+                                            </div>
+                                        </div>
+                                        <div class="col-6 col-md">
+                                            <div class="border rounded bg-white p-2 shadow-sm">
+                                                <div class="small text-muted">Muaf (Dipnot)</div>
+                                                <div class="fs-5 fw-bold text-info">@ozet.MuafAkts AKTS</div>
+                                            </div>
+                                        </div>
+                                        <div class="col-6 col-md">
+                                            <div class="border rounded bg-white p-2 shadow-sm">
+                                                <div class="small text-muted">Devam Eden</div>
+                                                <div class="fs-5 fw-bold text-primary">@ozet.DevamEdenAkts AKTS</div>
+                                            </div>
+                                        </div>
+                                        <div class="col-6 col-md">
+                                            <div class="border rounded bg-white p-2 shadow-sm">
+                                                <div class="small text-muted">Kalan AKTS</div>
+                                                <div class="fs-5 fw-bold text-danger">@ozet.KalanAkts AKTS</div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                }
+
+                                <!-- ÖĞRENCİNİN TERCİH ETTİĞİ DERSLER VE DENEME GEÇMİŞİ -->
+                                <div class="card border-secondary shadow-sm mb-4">
+                                    <div class="card-header bg-secondary text-white d-flex justify-content-between align-items-center">
+                                        <strong>@ogrenci.OgrenciNo - @ogrenci.Ad @ogrenci.Soyad Ders Kayıtları (Tüm Denemeler)</strong>
+                                        <span class="badge bg-light text-dark fs-6">Aktif Toplam AKTS: @aktifToplamAkts</span>
+                                    </div>
+                                    <div class="card-body">
+                                        <div class="table-responsive">
+                                            <table class="table table-sm table-bordered align-middle mb-3 bg-white">
+                                                <thead class="table-light">
+                                                    <tr>
+                                                        <th style="width: 95px;">Ders Kodu</th>
+                                                        <th>Ders Adı / Açıklama</th>
+                                                        <th style="width: 65px;" class="text-center">AKTS</th>
+                                                        <th style="width: 120px;">Dönem / Deneme</th>
+                                                        <th style="width: 155px;">Onay / Akademik</th>
+                                                        @if (User.IsInRole("Koordinator"))
+                                                        {
+                                                            <th style="width: 320px;">Başka Dersle Değiştir (Gerekçeli)</th>
+                                                            <th style="width: 205px;" class="text-center">İşlemler</th>
+                                                        }
+                                                    </tr>
+                                                </thead>
+                                                <tbody>
+                                                    @foreach (var secim in grup.OrderBy(x => x.Durum == "İptal Edildi" || x.Durum == "Reddedildi").ThenBy(x => x.Ders?.DersKodu).ThenByDescending(x => x.DenemeNo))
+                                                    {
+                                                        bool iptalVeyaRed = secim.Durum == "İptal Edildi" || secim.Durum == "Reddedildi";
+                                                        string satirSinif = iptalVeyaRed ? "table-secondary text-muted" : "";
+                                                        string akademikRozet = secim.AkademikDurum switch
+                                                        {
+                                                            "Başarılı" => "bg-success",
+                                                            "Muaf" => "bg-info text-dark",
+                                                            "Başarısız" => "bg-danger",
+                                                            "İptal" => "bg-secondary",
+                                                            _ => "bg-primary"
+                                                        };
+
+                                                        <tr class="@satirSinif">
+                                                            <td class="fw-bold">@secim.Ders?.DersKodu</td>
+                                                            <td>
+                                                                <div class="fw-bold">@secim.Ders?.DersAdi</div>
+                                                                @if (!string.IsNullOrWhiteSpace(secim.MuafiyetKanitNotu))
+                                                                {
+                                                                    <div class="small text-info fw-bold">Muafiyet Notu: @secim.MuafiyetKanitNotu</div>
+                                                                }
+                                                                @if (!string.IsNullOrWhiteSpace(secim.Gerekce))
+                                                                {
+                                                                    <div class="small text-danger">Gerekçe: @secim.Gerekce</div>
+                                                                }
+                                                                else if (!string.IsNullOrWhiteSpace(secim.Ders?.Aciklama))
+                                                                {
+                                                                    <div class="small text-muted">@secim.Ders?.Aciklama</div>
+                                                                }
+                                                            </td>
+                                                            <td class="text-center fw-bold">@(secim.Yuva?.GerekliAkts ?? secim.Ders?.Akts ?? 0)</td>
+                                                            <td class="small">
+                                                                <div>@secim.DonemAdi</div>
+                                                                <span class="badge bg-dark">@secim.DenemeNo. Deneme</span>
+                                                                @if (secim.GeriyeDonukMu)
+                                                                {
+                                                                    <span class="badge bg-secondary">Geriye Dönük</span>
+                                                                }
+                                                            </td>
+                                                            <td>
+                                                                <div class="mb-1">
+                                                                    <span class="badge @(secim.KilitliMi ? "bg-dark" : "bg-warning text-dark")">
+                                                                        @secim.Durum
+                                                                    </span>
+                                                                </div>
+                                                                <span class="badge @akademikRozet">@secim.AkademikDurum</span>
+                                                            </td>
+                                                            @if (User.IsInRole("Koordinator"))
+                                                            {
+                                                                <td>
+                                                                    @if (!secim.KilitliMi && !iptalVeyaRed)
+                                                                    {
+                                                                        if (secilebilirDersler.Any())
+                                                                        {
+                                                                            <form asp-action="DersDegistir" method="post" class="d-flex flex-column gap-1">
+                                                                                @Html.AntiForgeryToken()
+                                                                                <input type="hidden" name="secimId" value="@secim.SecimId" />
+                                                                                <select name="yeniDersId" class="form-select form-select-sm" required>
+                                                                                    <option value="" selected disabled>-- Yeni Ders Seçiniz --</option>
+                                                                                    @foreach (var d in secilebilirDersler)
+                                                                                    {
+                                                                                        <option value="@d.DersId">@d.DersKodu - @d.DersAdi (@d.Akts AKTS)</option>
+                                                                                    }
+                                                                                </select>
+                                                                                <div class="d-flex gap-1">
+                                                                                    <input type="text" name="gerekce" class="form-control form-control-sm" placeholder="Değişiklik gerekçesi *" required />
+                                                                                    <button type="submit" class="btn btn-sm btn-primary text-nowrap">Değiştir</button>
+                                                                                </div>
+                                                                            </form>
+                                                                        }
+                                                                        else
+                                                                        {
+                                                                            <span class="text-muted small">Seçilebilecek başka ders kalmadı.</span>
+                                                                        }
+                                                                    }
+                                                                    else
+                                                                    {
+                                                                        <span class="text-muted small">@(iptalVeyaRed ? "İptal / Reddedilmiş kayıt" : "Kilitli (İptal edip yeni ders ekleyebilirsiniz)")</span>
+                                                                    }
+                                                                </td>
+                                                                <td class="text-center">
+                                                                    @if (!iptalVeyaRed)
+                                                                    {
+                                                                        <div class="d-flex flex-column gap-1">
+                                                                            @if (secim.AkademikDurum == "Devam Ediyor")
+                                                                            {
+                                                                                <div class="d-flex gap-1">
+                                                                                    <form asp-action="AkademikDurumGuncelle" method="post" class="flex-fill">
+                                                                                        @Html.AntiForgeryToken()
+                                                                                        <input type="hidden" name="secimId" value="@secim.SecimId" />
+                                                                                        <input type="hidden" name="akademikDurum" value="Başarılı" />
+                                                                                        <button type="submit" class="btn btn-sm btn-success fw-bold w-100">Başarılı</button>
+                                                                                    </form>
+                                                                                    <form asp-action="AkademikDurumGuncelle" method="post" class="flex-fill">
+                                                                                        @Html.AntiForgeryToken()
+                                                                                        <input type="hidden" name="secimId" value="@secim.SecimId" />
+                                                                                        <input type="hidden" name="akademikDurum" value="Başarısız" />
+                                                                                        <button type="submit" class="btn btn-sm btn-danger fw-bold w-100">Başarısız</button>
+                                                                                    </form>
+                                                                                </div>
+                                                                            }
+                                                                            <button type="button"
+                                                                                    class="btn btn-sm btn-outline-primary"
+                                                                                    data-secim-id="@secim.SecimId"
+                                                                                    data-ders-adi="@($"{secim.Ders?.DersKodu} - {secim.Ders?.DersAdi}")"
+                                                                                    data-mevcut-durum="@secim.AkademikDurum"
+                                                                                    data-muafiyet="@secim.MuafiyetKanitNotu"
+                                                                                    onclick="akademikDurumModalAc(this)">
+                                                                                Not / Muafiyet
+                                                                            </button>
+                                                                            <button type="button"
+                                                                                    class="btn btn-sm btn-outline-danger"
+                                                                                    data-secim-id="@secim.SecimId"
+                                                                                    data-ders-adi="@($"{secim.Ders?.DersKodu} - {secim.Ders?.DersAdi}")"
+                                                                                    onclick="dersIptalModalAc(this)">
+                                                                                Dersi İptal Et
+                                                                            </button>
+                                                                        </div>
+                                                                    }
+                                                                    else
+                                                                    {
+                                                                        <span class="badge bg-secondary">Kayıt Korunuyor</span>
+                                                                    }
+                                                                </td>
+                                                            }
+                                                        </tr>
+                                                    }
+                                                </tbody>
+                                            </table>
+                                        </div>
+
+                                        <!-- KOORDİNATÖR TOPLU ONAY / DÜZELTME / RET / İPTAL BUTONLARI -->
+                                        @if (User.IsInRole("Koordinator"))
+                                        {
+                                            <div class="d-flex justify-content-end flex-wrap align-items-center gap-2 mt-2">
+                                                @if (kilitsizVarMi)
+                                                {
+                                                    <button type="button" class="btn btn-success fw-bold"
+                                                            data-ogrenci-id="@ogrenci.OgrenciId"
+                                                            data-yeni-durum="Onaylandı ve Kilitli"
+                                                            data-baslik="Ders Seçimini Onayla ve Kilitle"
+                                                            data-aciklama="Kilitsiz ders seçimleri onaylanacak ve kilitlenecektir."
+                                                            data-zorunlu="false"
+                                                            data-btn-sinif="btn-success"
+                                                            onclick="secimDurumModalAc(this)">
+                                                        Onayla ve Kilitle
+                                                    </button>
+                                                    <button type="button" class="btn btn-warning fw-bold"
+                                                            data-ogrenci-id="@ogrenci.OgrenciId"
+                                                            data-yeni-durum="Düzeltme İstendi"
+                                                            data-baslik="Düzeltme İste (Gerekçeli)"
+                                                            data-aciklama="Öğrenciye düzeltme gerekçesi iletilecektir."
+                                                            data-zorunlu="true"
+                                                            data-btn-sinif="btn-warning"
+                                                            onclick="secimDurumModalAc(this)">
+                                                        Düzeltme İste
+                                                    </button>
+                                                    <button type="button" class="btn btn-danger fw-bold"
+                                                            data-ogrenci-id="@ogrenci.OgrenciId"
+                                                            data-yeni-durum="Reddedildi"
+                                                            data-baslik="Ders Seçimini Reddet (Gerekçeli)"
+                                                            data-aciklama="Mevcut deneme silinmeden Reddedildi olarak kilitlenecektir."
+                                                            data-zorunlu="true"
+                                                            data-btn-sinif="btn-danger"
+                                                            onclick="secimDurumModalAc(this)">
+                                                        Reddet
+                                                    </button>
+                                                    <button type="button" class="btn btn-outline-danger fw-bold"
+                                                            data-ogrenci-id="@ogrenci.OgrenciId"
+                                                            data-yeni-durum="İptal Edildi"
+                                                            data-baslik="Seçimleri İptal Et (Gerekçeli)"
+                                                            data-aciklama="Kayıtlar silinmeden İptal Edildi durumuna alınacaktır."
+                                                            data-zorunlu="true"
+                                                            data-btn-sinif="btn-danger"
+                                                            onclick="secimDurumModalAc(this)">
+                                                        Tümünü İptal Et
+                                                    </button>
+                                                }
+                                                else
+                                                {
+                                                    <span class="badge bg-dark p-2">Tüm ders kayıtları kilitli (@genelDurum)</span>
+                                                }
+                                            </div>
+                                        }
+                                    </div>
+                                </div>
+
+                                <!-- KOORDİNATÖR DERS / MUAFİYET / GERİYE DÖNÜK VE CSV TOPLU EKLEME -->
+                                @if (User.IsInRole("Koordinator"))
+                                {
+                                    <div class="card border-success shadow-sm">
+                                        <div class="card-header bg-success text-white fw-bold d-flex justify-content-between align-items-center flex-wrap gap-2">
+                                            <span>+ Öğrenciye Ders / Dipnot Muafiyeti / Geriye Dönük Ders Ekle</span>
+                                            <a asp-action="OgrenciDersCsvSablonIndir" class="btn btn-sm btn-light text-success fw-bold">
+                                                Örnek CSV İndir
+                                            </a>
+                                        </div>
+                                        <div class="card-body bg-white">
+                                            <!-- TEKİL EKLEME -->
+                                            <form asp-action="KoordinatorDersEkle" method="post" class="row g-2 align-items-end">
+                                                @Html.AntiForgeryToken()
+                                                <input type="hidden" name="ogrenciId" value="@ogrenci.OgrenciId" />
+
+                                                <div class="col-md-4">
+                                                    <label class="form-label small fw-bold">Ders Seçiniz *</label>
+                                                    <select name="dersId" class="form-select form-select-sm" required>
+                                                        <option value="" selected disabled>-- Ders Seçiniz --</option>
+                                                        @foreach (var d in secilebilirDersler)
+                                                        {
+                                                            <option value="@d.DersId">@d.DersKodu - @d.DersAdi (@d.Akts AKTS)</option>
+                                                        }
+                                                    </select>
+                                                </div>
+                                                <div class="col-md-2">
+                                                    <label class="form-label small fw-bold">Akademik Durum</label>
+                                                    <select name="akademikDurum" class="form-select form-select-sm">
+                                                        <option value="Devam Ediyor">Devam Ediyor</option>
+                                                        <option value="Başarılı">Başarılı</option>
+                                                        <option value="Muaf">Muaf (Dipnot)</option>
+                                                        <option value="Başarısız">Başarısız</option>
+                                                    </select>
+                                                </div>
+                                                <div class="col-md-3">
+                                                    <label class="form-label small fw-bold">Muafiyet Kanıt Notu</label>
+                                                    <input type="text" name="muafiyetKanitNotu" class="form-control form-control-sm" placeholder="Örn: Dipnot 1 - EEM 3302458" />
+                                                </div>
+                                                <div class="col-md-3 d-flex align-items-center justify-content-between gap-2">
+                                                    <div class="form-check mb-0 text-nowrap">
+                                                        <input class="form-check-input" type="checkbox" name="geriyeDonukMu" value="true" id="gd_@ogrenci.OgrenciId" />
+                                                        <label class="form-check-label small" for="gd_@ogrenci.OgrenciId">Geriye Dönük</label>
+                                                    </div>
+                                                    <button type="submit" class="btn btn-sm btn-success fw-bold px-3 flex-grow-1">Ders Ekle</button>
+                                                </div>
+                                            </form>
+
+                                            <hr class="my-3" />
+
+                                            <!-- CSV İLE TOPLU DERS AKTARIMI -->
+                                            <form asp-action="KoordinatorDersCsvYukle" method="post" enctype="multipart/form-data" class="row g-2 align-items-end">
+                                                @Html.AntiForgeryToken()
+                                                <input type="hidden" name="ogrenciId" value="@ogrenci.OgrenciId" />
+
+                                                <div class="col-md-9">
+                                                    <label class="form-label small fw-bold mb-1">CSV ile Toplu Ders Aktarımı</label>
+                                                    <input type="file" name="csvDosya" class="form-control form-control-sm" accept=".csv,text/csv" required />
+                                                    <div class="form-text small">
+                                                        Biçim: <code>DersKodu;AkademikDurum;MuafiyetKanitNotu;GeriyeDonuk</code> (Sadece <strong>DersKodu</strong> zorunludur; diğerleri boş bırakılabilir.)
+                                                    </div>
+                                                </div>
+                                                <div class="col-md-3">
+                                                    <button type="submit" class="btn btn-sm btn-outline-success fw-bold w-100">
+                                                        CSV'den Toplu Ekle
+                                                    </button>
+                                                </div>
+                                            </form>
+                                        </div>
+                                    </div>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</div>
+
+<!-- 1. MODAL: TEK DERS İPTALİ (ZORUNLU GEREKÇE) -->
+<div class="modal fade" id="dersIptalModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <form asp-action="DersIptalEt" method="post">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="secimId" id="iptalSecimId" />
+                <div class="modal-header bg-danger text-white">
+                    <h5 class="modal-title fw-bold">Dersi Gerekçeli İptal Et</h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Kapat"></button>
+                </div>
+                <div class="modal-body">
+                    <p class="mb-2"><strong id="iptalDersAdi"></strong> ders kaydı fiziksel olarak silinmeyecek, <strong>İptal Edildi</strong> olarak kilitlenip işlem kaydına işlenecektir.</p>
+                    <label for="iptalGerekce" class="form-label small fw-bold">İptal Gerekçesi (Zorunlu) *</label>
+                    <textarea name="gerekce" id="iptalGerekce" class="form-control" rows="3" placeholder="Örn: Ders saatleri ana dal ile çakıştığı için iptal edildi..." required></textarea>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Vazgeç</button>
+                    <button type="submit" class="btn btn-danger fw-bold">Gerekçeyle İptal Et</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- 2. MODAL: AKADEMİK DURUM / MUAFİYET GÜNCELLEME -->
+<div class="modal fade" id="akademikDurumModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <form asp-action="AkademikDurumGuncelle" method="post">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="secimId" id="akademikSecimId" />
+                <div class="modal-header bg-primary text-white">
+                    <h5 class="modal-title fw-bold">Akademik Durum / Dipnot Muafiyeti</h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Kapat"></button>
+                </div>
+                <div class="modal-body">
+                    <p class="fw-bold text-primary mb-3" id="akademikDersAdi"></p>
+                    <div class="mb-3">
+                        <label for="akademikDurumSelect" class="form-label small fw-bold">Akademik Durum *</label>
+                        <select name="akademikDurum" id="akademikDurumSelect" class="form-select" required>
+                            <option value="Devam Ediyor">Devam Ediyor</option>
+                            <option value="Başarılı">Başarılı (Tamamlandı)</option>
+                            <option value="Muaf">Muaf (Dipnot Eşdeğerliği)</option>
+                            <option value="Başarısız">Başarısız</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="akademikMuafiyetNot" class="form-label small fw-bold">Muafiyet Kanıt / Dipnot Açıklaması (İsteğe bağlı)</label>
+                        <input type="text" name="muafiyetKanitNotu" id="akademikMuafiyetNot" class="form-control" placeholder="Örn: Dipnot 1 - EEM 3302458 transkriptte başarılı" />
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Vazgeç</button>
+                    <button type="submit" class="btn btn-primary fw-bold">Kaydet</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- 3. MODAL: TOPLU SEÇİM ONAY / DÜZELTME / RET / İPTAL -->
+<div class="modal fade" id="secimDurumModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <form asp-action="SecimDurumGuncelle" method="post">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="ogrenciId" id="durumOgrenciId" />
+                <input type="hidden" name="yeniDurum" id="durumYeniDurum" />
+                <div class="modal-header bg-warning">
+                    <h5 class="modal-title fw-bold text-dark" id="durumModalBaslik">İşlem Onayı</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Kapat"></button>
+                </div>
+                <div class="modal-body">
+                    <p class="fw-bold mb-2" id="durumModalAciklama"></p>
+                    <label for="durumGerekce" class="form-label small fw-bold" id="durumGerekceEtiket">Gerekçe</label>
+                    <textarea name="gerekce" id="durumGerekce" class="form-control" rows="3" placeholder="İşlem gerekçesini yazınız..."></textarea>
+                </div>
+                <div class="modal-footer justify-content-center">
+                    <button type="button" class="btn btn-secondary px-4" data-bs-dismiss="modal">Vazgeç</button>
+                    <button type="submit" id="durumGonderBtn" class="btn btn-primary px-4 fw-bold">Onayla</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        function dersOnayFiltrele() {
+            var input = document.getElementById("dersOnayOgrenciNoAra");
+            var temizleBtn = document.getElementById("dersOnayTemizleBtn");
+            var bosUyari = document.getElementById("dersOnayAramaBos");
+            if (!input) return;
+
+            var aranan = input.value.trim().toLowerCase();
+            if (temizleBtn) temizleBtn.classList.toggle("d-none", aranan === "");
+
+            var satirlar = document.querySelectorAll("#dersOnayTablosu tbody tr.ogrenci-ozet-satir");
+            var gorunen = 0;
+
+            satirlar.forEach(function (tr) {
+                var no = (tr.getAttribute("data-ogrenci-no") || "").toLowerCase();
+                var detayId = tr.getAttribute("data-detay-id");
+                var detaySatir = detayId ? document.getElementById(detayId) : null;
+
+                var eslesti = !aranan || no.includes(aranan);
+                tr.style.display = eslesti ? "" : "none";
+
+                if (detaySatir) {
+                    if (!eslesti) {
+                        detaySatir.classList.remove("show");
+                        detaySatir.style.display = "none";
+                    } else {
+                        detaySatir.style.display = "";
+                    }
+                }
+
+                if (eslesti) gorunen++;
+            });
+
+            if (bosUyari) {
+                bosUyari.classList.toggle("d-none", gorunen > 0);
+            }
+        }
+
+        function dersOnayAramaTemizle() {
+            var input = document.getElementById("dersOnayOgrenciNoAra");
+            if (input) {
+                input.value = "";
+                dersOnayFiltrele();
+                input.focus();
+            }
+        }
+
+        function dersIptalModalAc(btn) {
+            document.getElementById("iptalSecimId").value = btn.getAttribute("data-secim-id");
+            document.getElementById("iptalDersAdi").innerText = btn.getAttribute("data-ders-adi");
+            document.getElementById("iptalGerekce").value = "";
+            new bootstrap.Modal(document.getElementById("dersIptalModal")).show();
+        }
+
+        function akademikDurumModalAc(btn) {
+            document.getElementById("akademikSecimId").value = btn.getAttribute("data-secim-id");
+            document.getElementById("akademikDersAdi").innerText = btn.getAttribute("data-ders-adi");
+            document.getElementById("akademikDurumSelect").value = btn.getAttribute("data-mevcut-durum") || "Devam Ediyor";
+            document.getElementById("akademikMuafiyetNot").value = btn.getAttribute("data-muafiyet") || "";
+            new bootstrap.Modal(document.getElementById("akademikDurumModal")).show();
+        }
+
+        function secimDurumModalAc(btn) {
+            var zorunlu = btn.getAttribute("data-zorunlu") === "true";
+            document.getElementById("durumOgrenciId").value = btn.getAttribute("data-ogrenci-id");
+            document.getElementById("durumYeniDurum").value = btn.getAttribute("data-yeni-durum");
+            document.getElementById("durumModalBaslik").innerText = btn.getAttribute("data-baslik");
+            document.getElementById("durumModalAciklama").innerText = btn.getAttribute("data-aciklama");
+
+            var gerekceInput = document.getElementById("durumGerekce");
+            gerekceInput.value = "";
+            gerekceInput.required = zorunlu;
+            document.getElementById("durumGerekceEtiket").innerText = zorunlu ? "Gerekçe (Zorunlu) *" : "Gerekçe / Not (İsteğe bağlı)";
+
+            var gonderBtn = document.getElementById("durumGonderBtn");
+            gonderBtn.className = "btn px-4 fw-bold " + btn.getAttribute("data-btn-sinif");
+            gonderBtn.innerText = btn.getAttribute("data-yeni-durum");
+
+            new bootstrap.Modal(document.getElementById("secimDurumModal")).show();
+        }
+    </script>
+}
