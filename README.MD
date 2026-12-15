@@ -166,3 +166,7 @@ Temiz Docker kurulumu ve canlı ortam üzerinde doğrudan test edilebilecek kull
 | **Koordinatör** | `Koordinator` | `koordinator1` | `Sa123456` |
 | **Bölüm Başkanı** | `BolumBaskani` | `baskan1` | `Sa123456` |
 | **Öğrenci** | `Ogrenci` | `223301001` | `Sa123456` |
+| **Öğrenci** | `Ogrenci` | `223301002` | `Sa123456` |
+| **Öğrenci** | `Ogrenci` | `223301003` | `Sa123456` |
+| **Öğrenci** | `Ogrenci` | `223301005` | `Sa123456` |
+| **Öğrenci** | `Ogrenci` | `223301006` | `Sa123456` |
