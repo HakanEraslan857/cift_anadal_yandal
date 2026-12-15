@@ -1,0 +1,12 @@
+**/.git
+**/.gitignore
+**/.vs
+**/.vscode
+**/bin
+**/obj
+**/*.user
+**/*.suo
+**/wwwroot/uploads
+docker-compose*.yml
+Dockerfile*
+README.md

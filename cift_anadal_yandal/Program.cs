@@ -6,6 +6,8 @@ using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.RateLimiting;
 
 var builder = WebApplication.CreateBuilder(args);
+bool dockerHttpOnly = builder.Configuration.GetValue<bool>("DockerHttpOnly");
+
 var connectionString = builder.Configuration.GetConnectionString("CiftAnadalYandalDbContext")
     ?? throw new InvalidOperationException("Connection string 'CiftAnadalYandalDbContext' not found.");
 
@@ -35,7 +37,9 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
         options.LoginPath = "/Kullanicilar/Login";
         options.AccessDeniedPath = "/Kullanicilar/AccessDenied";
         options.Cookie.HttpOnly = true;
-        options.Cookie.SecurePolicy = CookieSecurePolicy.Always;
+        options.Cookie.SecurePolicy = dockerHttpOnly
+            ? CookieSecurePolicy.SameAsRequest
+            : CookieSecurePolicy.Always;
         options.Cookie.SameSite = SameSiteMode.Lax;
         options.ExpireTimeSpan = TimeSpan.FromMinutes(30);
         options.SlidingExpiration = true;
@@ -84,10 +88,17 @@ app.Use(async (context, next) =>
 if (!app.Environment.IsDevelopment())
 {
     app.UseExceptionHandler("/Home/Error");
-    app.UseHsts();
+    if (!dockerHttpOnly)
+    {
+        app.UseHsts();
+    }
 }
 
-app.UseHttpsRedirection();
+if (!dockerHttpOnly)
+{
+    app.UseHttpsRedirection();
+}
+
 app.UseRouting();
 app.UseRateLimiter();
 app.UseAuthentication(); // Bu kod UseAuthorization'dan ÖNCE gelmek zorundadır

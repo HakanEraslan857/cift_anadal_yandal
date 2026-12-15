@@ -98,7 +98,7 @@ public partial class CiftAnadalYandalDbContext : DbContext
             entity.Property(e => e.KullaniciId).HasColumnName("KullaniciID");
             entity.Property(e => e.KullaniciAdi).HasMaxLength(50);
             entity.Property(e => e.Rol).HasMaxLength(20);
-            entity.Property(e => e.Sifre).HasMaxLength(50);
+            entity.Property(e => e.Sifre).HasMaxLength(255);
         });
 
         modelBuilder.Entity<Ogrenciler>(entity =>

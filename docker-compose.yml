@@ -1,0 +1,64 @@
+services:
+  db:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    container_name: cap_yandal_db
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_PID: "Express"
+      MSSQL_SA_PASSWORD: "${MSSQL_SA_PASSWORD:-CapYandalDocker!2026}"
+    ports:
+      - "14333:1433"
+    volumes:
+      - mssql_data:/var/opt/mssql
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P \"$$MSSQL_SA_PASSWORD\" -Q \"SELECT 1\" -b -o /dev/null"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+
+  db-init:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    container_name: cap_yandal_db_init
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      MSSQL_SA_PASSWORD: "${MSSQL_SA_PASSWORD:-CapYandalDocker!2026}"
+    volumes:
+      - ./db-init:/db-init:ro
+    entrypoint: ["/bin/bash", "-c"]
+    command:
+      - |
+        /opt/mssql-tools18/bin/sqlcmd -C -S db -U sa -P "$$MSSQL_SA_PASSWORD" -Q "IF DB_ID('CAP_Yandal_BasvuruDb') IS NULL CREATE DATABASE [CAP_Yandal_BasvuruDb]"
+        COUNT=$$(/opt/mssql-tools18/bin/sqlcmd -C -S db -U sa -P "$$MSSQL_SA_PASSWORD" -d CAP_Yandal_BasvuruDb -h -1 -W -Q "SET NOCOUNT ON; SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLES WHERE TABLE_TYPE='BASE TABLE'" | tr -d '\r\n ')
+        if [ "$$COUNT" = "0" ]; then
+          echo "Veritabani bos, init.sql yukleniyor..."
+          /opt/mssql-tools18/bin/sqlcmd -C -S db -U sa -P "$$MSSQL_SA_PASSWORD" -d CAP_Yandal_BasvuruDb -i /db-init/init.sql
+          echo "init.sql basariyla yuklendi!"
+        else
+          echo "Veritabani zaten kurulu ($$COUNT tablo), init.sql atlandi."
+        fi
+
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: cift-anadal-yandal:latest
+    container_name: cap_yandal_web
+    depends_on:
+      db-init:
+        condition: service_completed_successfully
+    ports:
+      - "8080:8080"
+    environment:
+      ASPNETCORE_ENVIRONMENT: "Production"
+      DockerHttpOnly: "true"
+      AutoMigrate: "false"
+      ConnectionStrings__CiftAnadalYandalDbContext: "Server=db,1433;Database=CAP_Yandal_BasvuruDb;User Id=sa;Password=${MSSQL_SA_PASSWORD:-CapYandalDocker!2026};TrustServerCertificate=True;Encrypt=True;MultipleActiveResultSets=False;"
+    volumes:
+      - uploads_data:/app/wwwroot/uploads
+
+volumes:
+  mssql_data:
+  uploads_data:
