@@ -107,7 +107,6 @@ Uygulama hem tarayıcı (DevTools / manuel manipülasyon) hem de PowerShell (`In
 
 **Dosya Yükleme Güvenliği (PDF Doğrulama)** | `.exe`, `.html` dosyaları ile uzantısı `.pdf` olarak değiştirilmiş sahte metin dosyaları ve boyut sınırını aşan dosyalar yüklendi. | `DosyaGuvenlikServisi` (dosya imzası / magic bytes, MIME türü ve boyut kontrolü) geçersiz dosyaları reddetti. |
 
-**Veritabanı Bütünlük Tetikleyicileri (Triggers)** | `IslemKayitlari`, `Belgeler`, `Mesajlar` ve `ProgramKararlari` tablolarında `DELETE` / `UPDATE` işlemleri denendi. | SQL Server tetikleyicileri (`TR_IslemKayitlari_Degistirilemez`, `TR_Belgeler_Silinemez`, `TR_Mesajlar_Silinemez`, `TR_ProgramKararlari_Silinemez`) işlemleri geri alarak (rollback) kayıt bütünlüğünü korudu. |
 ---
 
 ### 4.3. Temiz Ortam Docker Kurulum ve Çalışma Testleri
