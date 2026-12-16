@@ -15,10 +15,10 @@ RUN dotnet publish cift_anadal_yandal.csproj -c Release -o /app/publish /p:UseAp
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS final
 WORKDIR /app
 
-# Yüklenen belgeler için klasör oluştur ve non-root 'app' kullanıcısına yazma yetkisi ver
-RUN mkdir -p /app/wwwroot/uploads && chown -R app:app /app/wwwroot/uploads
-
 COPY --from=build /app/publish .
+
+# Yüklenen belgeler için klasörleri oluştur ve non-root 'app' kullanıcısına yazma yetkisi ver
+RUN mkdir -p /app/wwwroot/uploads /app/App_Data && chown -R app:app /app/wwwroot/uploads /app/App_Data
 
 USER app
 EXPOSE 8080
